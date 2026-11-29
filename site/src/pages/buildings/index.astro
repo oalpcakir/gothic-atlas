@@ -3,14 +3,15 @@ import Base from "../../layouts/Base.astro";
 import { load, fmt } from "../../lib/data.js";
 const { meta } = load();
 ---
-<Base title="Buildings" description={`Search and filter ${fmt(meta.count)} Gothic-era religious buildings in France by place, type, century and evidence.`}>
+<Base title="Buildings" description={`Search and filter ${fmt(meta.count)} Gothic religious buildings in France and the rest of Europe by country, place, type and century.`}>
   <div class="stack" style="--gap:1.4rem">
     <p class="eyebrow">Buildings</p>
     <h1>{fmt(meta.count)} buildings</h1>
-    <p>Every protected church, chapel, abbey and cathedral in the atlas. Each has its own page with dates, protection history, archive photographs and protected objects.</p>
+    <p>Every church, chapel, abbey and cathedral in the atlas. Each has its own page with dates, protection history and sources; French buildings also list archive photographs and protected objects.</p>
 
     <form class="filters" id="filters" onsubmit="return false">
       <input id="q" type="search" placeholder="Name or town, e.g. Amiens" aria-label="Search by name or town" />
+      <select id="fCountry" aria-label="Country"><option value="">All countries</option></select>
       <select id="fType" aria-label="Type"><option value="">All types</option></select>
       <select id="fRegion" aria-label="Region"><option value="">All regions</option></select>
       <select id="fCentury" aria-label="Century of first Gothic campaign">
@@ -49,16 +50,26 @@ const { meta } = load();
   const esc = (s: any) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
   const norm = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
   atlas.types.forEach((t: string, i: number) => $("fType").add(new Option(t[0].toUpperCase() + t.slice(1), String(i))));
-  atlas.regions.forEach((t: string, i: number) => $("fRegion").add(new Option(t, String(i))));
+  atlas.countries.forEach((c: string, i: number) => $("fCountry").add(new Option(`${c} (${atlas.meta.countries[c].toLocaleString("en-GB")})`, String(i))));
+  function fillRegions() {
+    const c = $("fCountry").value, keep = $("fRegion").value;
+    const used = new Set(atlas.rows.filter((r: any[]) => c === "" || r[I.country] === +c).map((r: any[]) => r[I.region]));
+    $("fRegion").length = 1;
+    atlas.regions.map((t: string, i: number) => [t, i]).filter(([, i]: any) => used.has(i)).forEach(([t, i]: any) => $("fRegion").add(new Option(t, String(i))));
+    $("fRegion").value = used.has(+keep) && keep !== "" ? keep : "";
+  }
 
   const params = new URLSearchParams(location.search);
   if (params.get("q")) $("q").value = params.get("q");
+  if (params.get("country") && atlas.countries.includes(params.get("country"))) $("fCountry").value = String(atlas.countries.indexOf(params.get("country")));
+  fillRegions();
   let shown = 200, result: any[] = [];
 
   function run() {
     const q = norm($("q").value.trim()).split(/\s+/).filter(Boolean);
-    const type = $("fType").value, region = $("fRegion").value, cent = $("fCentury").value, sort = $("fSort").value;
+    const type = $("fType").value, region = $("fRegion").value, cent = $("fCentury").value, sort = $("fSort").value, country = $("fCountry").value;
     result = atlas.rows.filter((r: any[]) => {
+      if (country !== "" && r[I.country] !== +country) return false;
       if (type !== "" && r[I.type] !== +type) return false;
       if (region !== "" && r[I.region] !== +region) return false;
       if (cent !== "") {
@@ -80,13 +91,14 @@ const { meta } = load();
     $("count").textContent = `${result.length.toLocaleString("en-GB")} buildings${result.length > shown ? `, showing the first ${shown}` : ""}`;
     $("rows").innerHTML = result.slice(0, shown).map((r) => `<tr>
       <td><a href="/buildings/${r[I.id].toLowerCase()}/">${esc(r[I.name])}</a></td>
-      <td>${esc(r[I.commune])} <span class="muted mono">${esc(r[I.dept])}</span></td>
+      <td>${esc(r[I.commune])} <span class="muted mono">${esc(r[I.dept] || atlas.countries[r[I.country]])}</span></td>
       <td>${esc(atlas.types[r[I.type]])}</td>
       <td class="mono">${r[I.first] ?? "—"}</td>
       <td class="num">${r[I.photos] ? r[I.photos].toLocaleString("en-GB") : "—"}</td>
       <td class="num">${r[I.objects] ? r[I.objects].toLocaleString("en-GB") : "—"}</td></tr>`).join("");
     $("more").hidden = result.length <= shown;
   }
+  $("fCountry").addEventListener("input", fillRegions);
   $("filters").addEventListener("input", run);
   $("more").addEventListener("click", () => { shown += 200; draw(); });
   run();

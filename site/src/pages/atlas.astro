@@ -22,25 +22,37 @@ const ticks = [0, 1, 2, 3, 4].map((i) => Math.round((maxBin / 4) * i / 10) * 10)
 // Regions: share of each century among dated buildings.
 const regions = {};
 for (const b of dated) {
+  if (b.country !== "France") continue;
   const r = (regions[b.region] ??= { name: b.region, total: 0, by: {} });
   r.total++; const c = centuryOf(b.first); r.by[c] = (r.by[c] || 0) + 1;
 }
 const regionRows = Object.values(regions).filter((r) => r.total >= 40).sort((a, b) => b.total - a.total);
+const countryCount = {};
+for (const b of buildings) {
+  const r = (countryCount[b.country] ??= { name: b.country, total: 0, dated: 0, by: {} });
+  r.total++;
+  if (b.first) { r.dated++; const c = centuryOf(b.first); r.by[c] = (r.by[c] || 0) + 1; }
+}
+const countryRows = Object.values(countryCount).filter((r) => r.total >= 10).sort((a, b) => b.total - a.total);
+for (const r of countryRows) {
+  let x = 0;
+  r.segs = CENTURIES.map((c) => { const n = r.by[c.c] || 0; const w = r.dated ? (n / r.dated) * 300 : 0; const g = { x, w, n, color: c.color, label: c.label }; x += w; return g; });
+}
 for (const r of regionRows) {
   let x = 0;
   r.segs = CENTURIES.map((c) => { const n = r.by[c.c] || 0; const w = (n / r.total) * 300; const g = { x, w, n, color: c.color, label: c.label }; x += w; return g; });
 }
 ---
-<Base title="Atlas" description={`Map of ${fmt(meta.count)} Gothic-era churches, abbeys and cathedrals in France, by the date of their first Gothic building campaign.`} wide>
+<Base title="Atlas" description={`Map of ${fmt(meta.count)} Gothic churches, abbeys and cathedrals in France and the rest of Europe, by the date of their first Gothic building campaign.`} wide>
   <div class="wrap stack" style="--gap:1.2rem">
     <p class="eyebrow">Atlas</p>
     <h1>Where Gothic was built, and when</h1>
-    <p>Each dot is a protected religious building with a building campaign dated between {meta.rule.era_start} and {meta.rule.era_end}. Move the year to watch them appear. Colour is the century of the first such campaign. Dates come from the Mérimée record and are often no finer than a century, so read the map as a pattern, not as a chronicle.</p>
+    <p>Each dot is a religious building with Gothic work. In France these are protected buildings with a campaign dated between {meta.rule.era_start} and {meta.rule.era_end} in the Mérimée register; elsewhere, for now, buildings that Wikidata records as Gothic, dated by the start of construction where Wikidata gives one. Move the year to watch them appear. Colour is the century of the first Gothic-era date. Dates are often no finer than a century, so read the map as a pattern, not as a chronicle.</p>
   </div>
 
   <section class="atlas wrap" aria-label="Map">
     <div class="map-plate plate">
-      <div id="map" role="application" aria-label="Map of Gothic-era buildings in France"></div>
+      <div id="map" role="application" aria-label="Map of Gothic buildings in Europe"></div>
     </div>
     <aside class="panel stack" style="--gap:1.1rem">
       <div>
@@ -59,6 +71,8 @@ for (const r of regionRows) {
       <div class="stack" style="--gap:.5rem">
         <label class="eyebrow" for="fType">Type</label>
         <select id="fType"><option value="">All types</option></select>
+        <label class="eyebrow" for="fCountry">Country</label>
+        <select id="fCountry"><option value="">All countries</option></select>
         <label class="eyebrow" for="fLevel">Evidence</label>
         <select id="fLevel">
           <option value="">Gothic-era campaign or Gothic style</option>
@@ -82,11 +96,36 @@ for (const r of regionRows) {
           {bins.filter((b) => (b.from - 1) % 100 === 0).map((b) => <text x={L + bins.indexOf(b) * bw} y={H - 8}>{b.from - 1}</text>)}
         </svg>
       </div>
-      <p class="caption">Century-only dating: {CENTURIES.map((c) => `${c.label} ${fmt(centuryOnly[c.c] || 0)}`).join(" · ")}. Source: Mérimée, compiled by Gothic Atlas.</p>
+      <p class="caption">Century-only dating: {CENTURIES.map((c) => `${c.label} ${fmt(centuryOnly[c.c] || 0)}`).join(" · ")}. Sources: Mérimée and Wikidata, compiled by Gothic Atlas.</p>
     </section>
 
     <section class="stack">
-      <h2>By region</h2>
+      <h2>By country</h2>
+      <p>Buildings per country, and the share of each century among those with a Gothic-era date. France is counted from its national register; the other countries, for now, from Wikidata alone, which knows far fewer buildings and dates fewer of them. The gap between France and its neighbours is a gap in the open data, not in the architecture.</p>
+      <div class="scroll-x">
+        <table class="data" style="min-width:560px">
+          <thead><tr><th>Country</th><th class="num">Buildings</th><th class="num">Dated</th><th style="width:45%">First Gothic-era date</th></tr></thead>
+          <tbody>
+            {countryRows.map((r) => (
+              <tr>
+                <td><a href={`/buildings/?country=${encodeURIComponent(r.name)}`}>{r.name}</a></td>
+                <td class="num">{fmt(r.total)}</td>
+                <td class="num">{fmt(r.dated)}</td>
+                <td>
+                  <svg viewBox="0 0 300 12" width="100%" height="12" preserveAspectRatio="none" role="img" aria-label={CENTURIES.map((c) => `${c.label} ${r.dated ? Math.round(((r.by[c.c] || 0) / r.dated) * 100) : 0}%`).join(", ")}>
+                    {r.segs.map((g) => <rect x={g.x} y="0" width={g.w} height="12" fill={g.color} />)}
+                  </svg>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">Countries with fewer than 10 buildings are left out of the table but shown on the map.</p>
+    </section>
+
+    <section class="stack">
+      <h2>France by region</h2>
       <p>Share of each century among dated first campaigns. Regions with fewer than 40 dated buildings are left out.</p>
       <div class="scroll-x">
         <table class="data" style="min-width:560px">
@@ -136,21 +175,21 @@ for (const r of regionRows) {
   const features = atlas.rows.filter((r: any[]) => r[I.lat] != null).map((r: any[]) => ({
     type: "Feature",
     geometry: { type: "Point", coordinates: [r[I.lon], r[I.lat]] },
-    properties: { id: r[I.id], name: r[I.name], commune: r[I.commune], dept: r[I.dept], type: r[I.type], level: r[I.level],
+    properties: { id: r[I.id], name: r[I.name], commune: r[I.commune], dept: r[I.dept] || atlas.countries[r[I.country]], country: r[I.country], fr: atlas.countries[r[I.country]] === "France", type: r[I.type], level: r[I.level],
       first: r[I.first] ?? 0, protected: r[I.protected], photos: r[I.photos], objects: r[I.objects] },
   }));
 
   const map = new maplibregl.Map({
     container: "map",
     style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": css("--paper-2") } }] },
-    bounds: [[-5.3, 41.2], [9.8, 51.3]],
+    bounds: [[-10, 36], [26, 58]],
     fitBoundsOptions: { padding: 16 },
-    maxBounds: [[-12, 38], [16, 54]],
+    maxBounds: [[-30, 25], [50, 74]],
     attributionControl: false,
     dragRotate: false,
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
-  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Buildings: Mérimée / Wikidata · Boundaries: IGN ADMIN EXPRESS" }));
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Buildings: Mérimée / Wikidata · Boundaries: IGN ADMIN EXPRESS, Natural Earth" }));
 
   const colorExpr: any = ["case", ["==", ["get", "first"], 0], "rgba(0,0,0,0)",
     ["step", ["get", "first"], css("--c12"), 1201, css("--c13"), 1301, css("--c14"), 1401, css("--c15"), 1501, css("--c16")]];
@@ -159,16 +198,21 @@ for (const r of regionRows) {
     const year = +(($("year") as HTMLInputElement).value);
     const type = ($("fType") as HTMLSelectElement).value;
     const level = ($("fLevel") as HTMLSelectElement).value;
+    const country = ($("fCountry") as HTMLSelectElement).value;
     const f: any[] = ["all", ["<=", ["get", "first"], year]];
+    if (country !== "") f.push(["==", ["get", "country"], +country]);
     if (type !== "") f.push(["==", ["get", "type"], +type]);
     if (level !== "") f.push(["==", ["get", "level"], 1]);
     map.setFilter("pts", f);
     $("yearOut").textContent = String(year);
-    const n = features.filter((x: any) => x.properties.first <= year && (type === "" || x.properties.type === +type) && (level === "" || x.properties.level === 1)).length;
+    const n = features.filter((x: any) => x.properties.first <= year && (type === "" || x.properties.type === +type) && (level === "" || x.properties.level === 1) && (country === "" || x.properties.country === +country)).length;
     $("count").textContent = `${n.toLocaleString("en-GB")} buildings`;
   }
 
   map.on("load", () => {
+    map.addSource("countries", { type: "geojson", data: "/data/europe-countries.geojson" });
+    map.addLayer({ id: "countries", type: "fill", source: "countries", paint: { "fill-color": css("--paper") } });
+    map.addLayer({ id: "country-line", type: "line", source: "countries", paint: { "line-color": css("--ink-2"), "line-width": 0.6 } });
     map.addSource("dept", { type: "geojson", data: "/data/france-departements.geojson" });
     map.addLayer({ id: "land", type: "fill", source: "dept", paint: { "fill-color": css("--paper") } });
     map.addLayer({ id: "dept-line", type: "line", source: "dept", paint: { "line-color": css("--rule"), "line-width": 0.6 } });
@@ -196,14 +240,18 @@ for (const r of regionRows) {
       $("card").innerHTML = `<p class="eyebrow">${esc(atlas.types[p.type])}</p>
         <h3><a href="/buildings/${p.id.toLowerCase()}/">${esc(p.name)}</a></h3>
         <p>${esc(p.commune)} (${esc(p.dept)})</p>
-        <p class="mono muted">${p.first ? "first Gothic-era campaign from " + p.first : "undated in Mérimée"}${p.protected ? " · protected " + p.protected : ""}</p>
-        <p class="mono muted">${p.photos.toLocaleString("en-GB")} archive photographs · ${p.objects.toLocaleString("en-GB")} protected objects</p>`;
+        <p class="mono muted">${p.first ? (p.fr ? "first Gothic-era campaign from " : "begun ") + p.first : p.fr ? "undated in Mérimée" : "no Gothic-era date on Wikidata"}${p.protected ? " · protected " + p.protected : ""}</p>
+        ${p.fr ? `<p class="mono muted">${p.photos.toLocaleString("en-GB")} archive photographs · ${p.objects.toLocaleString("en-GB")} protected objects</p>` : ""}`;
     });
   });
 
   const typeSel = $("fType") as HTMLSelectElement;
   atlas.types.forEach((t: string, i: number) => typeSel.add(new Option(t[0].toUpperCase() + t.slice(1), String(i))));
-  ["year", "fType", "fLevel"].forEach((id) => $(id).addEventListener("input", () => { if (map.getLayer("pts")) applyFilter(); }));
+  const countrySel = $("fCountry") as HTMLSelectElement;
+  atlas.countries.forEach((c: string, i: number) => countrySel.add(new Option(`${c} (${atlas.meta.countries[c].toLocaleString("en-GB")})`, String(i))));
+  const qc = new URLSearchParams(location.search).get("country");
+  if (qc && atlas.countries.includes(qc)) countrySel.value = String(atlas.countries.indexOf(qc));
+  ["year", "fType", "fLevel", "fCountry"].forEach((id) => $(id).addEventListener("input", () => { if (map.getLayer("pts")) applyFilter(); }));
 
   let timer: number | undefined;
   $("play").addEventListener("click", () => {

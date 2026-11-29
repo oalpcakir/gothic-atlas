@@ -8,7 +8,7 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "../styles/global.css";
 import { load } from "../lib/data.js";
 import { CONTACT, PUBLISHER } from "../config.js";
-const { title, description, wide = false } = Astro.props;
+const { title, description, wide = false, noindex = false } = Astro.props;
 const { meta } = load();
 const path = Astro.url.pathname;
 const nav = [["/atlas/", "Atlas"], ["/buildings/", "Buildings"], ["/studies/", "Studies"], ["/data/", "Data"], ["/about/", "About"]];
@@ -21,6 +21,7 @@ const full = title ? `${title} · Gothic Atlas` : "Gothic Atlas";
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{full}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={new URL(path, Astro.site)} />
     <meta property="og:title" content={full} />
     <meta property="og:description" content={description} />
@@ -39,7 +40,7 @@ const full = title ? `${title} · Gothic Atlas` : "Gothic Atlas";
     <main class={wide ? "" : "wrap"}><slot /></main>
     <footer class="site-foot">
       <div class="wrap">
-        <p>Gothic Atlas is a non-commercial, open-source reference. Data compiled {meta.generated} from Mérimée, Palissy and Mémoire (Ministère de la Culture), Wikidata and Wikimedia Commons.</p>
+        <p>Gothic Atlas is a non-commercial, open-source reference. Data compiled {meta.generated} from Mérimée, Palissy and Mémoire (Ministère de la Culture), the Flemish, Polish and English heritage registers, Wikidata and Wikimedia Commons.</p>
         {CONTACT ? <p>Published by {PUBLISHER || "the Gothic Atlas project"}. Corrections and questions: {CONTACT.startsWith("http") ? <a href={CONTACT}>{CONTACT.replace(/^https?:\/\//, "")}</a> : <a href={`mailto:${CONTACT}`}>{CONTACT}</a>}.</p> : null}
         <p>Dataset: <a href="/data/">ODbL 1.0</a>. Text: CC BY 4.0. Code: MIT. Images keep the licence shown beside them. <a href="/about/">Method and sources</a>.</p>
       </div>

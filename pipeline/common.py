@@ -37,10 +37,12 @@ def religious_type(row):
     return next((en for fr, en in TYPES if fr in den), None)
 
 
-def http(url, dest=None, accept="application/json", tries=5, wait=70):
-    """GET with curl. Wikimedia throttles Python's own HTTP client hard, curl with a clear User-Agent is fine.
-    Returns the body as bytes, or writes it to dest."""
+def http(url, dest=None, accept="application/json", tries=5, wait=70, data=None):
+    """GET (or form POST when data is given) with curl. Wikimedia throttles Python's own HTTP client hard, curl
+    with a clear User-Agent is fine. Returns the body as bytes, or writes it to dest."""
     cmd = ["curl", "-sS", "--fail", "--location", "--max-time", "900", "-A", USER_AGENT, "-H", f"Accept: {accept}", url]
+    for k, v in (data or {}).items():
+        cmd[-1:-1] = ["--data-urlencode", f"{k}={v}"]
     for i in range(tries):
         r = subprocess.run(cmd + (["-o", str(dest)] if dest else []), capture_output=True)
         if r.returncode == 0:

@@ -6,19 +6,22 @@ import { load, fmt } from "../lib/data.js";
 const { meta } = load();
 const size = (f) => (fs.statSync(path.join(process.cwd(), "public", "data", f)).size / 1e6).toFixed(1);
 const fields = [
-  ["id", "Mérimée reference (PA…). Stable; also the page address on this site.", "Mérimée"],
-  ["name, name_en", "Title of the record in French; English label when Wikidata has one.", "Mérimée, Wikidata"],
+  ["id", "Mérimée reference (PA…) in France; Wikidata id (Q…) for buildings selected from Wikidata; VL… or PL… for buildings found only in the Flemish or Polish register. Stable; also the page address on this site.", "Mérimée, Wikidata, registers"],
+  ["country", "Country the building stands in today.", "Mérimée, Wikidata P17"],
+  ["name, name_en", "Name in the local language (title of the Mérimée record in France); English label when Wikidata has one.", "Mérimée, Wikidata"],
   ["type", "Cathedral, church, chapel, abbey… derived from the Mérimée denomination.", "Atlas"],
-  ["commune, insee, dept, region", "Location and INSEE commune code at the date of protection.", "Mérimée"],
+  ["commune, insee, dept, region", "Location; INSEE commune code at the date of protection in France. Elsewhere the town and the highest administrative unit below the country.", "Mérimée, Wikidata P131"],
   ["lat, lon", "WGS84 coordinates.", "Mérimée"],
-  ["level", "“era”: a campaign dated 1140–1600. “confirmed”: a Gothic style on Wikidata.", "Atlas"],
+  ["level", "“era”: a campaign dated 1140–1600 in Mérimée. “confirmed”: a Gothic style on Wikidata (every building outside France).", "Atlas"],
   ["styles", "Gothic style labels (Rayonnant, Flamboyant…).", "Wikidata P149"],
   ["first_gothic_campaign_from", "First year of the earliest campaign inside 1140–1600. A century means its first year, not a known start.", "Atlas"],
-  ["campaigns", "All campaign terms as written in the record, main and secondary.", "Mérimée"],
-  ["protected_since, protection", "Year of first protection and the full list of decisions.", "Mérimée"],
+  ["campaigns", "France: all campaign terms as written in the record, main and secondary. Elsewhere: the start of construction (inception) on Wikidata.", "Mérimée, Wikidata P571"],
+  ["protected_since, protection", "Year of first protection and the full list of decisions; outside France the heritage designations recorded on Wikidata.", "Mérimée, Wikidata P1435"],
   ["photo_records, earliest_photo", "Linked records in the photographic archive and the earliest dated view.", "Mémoire"],
   ["protected_objects, stained_glass_records", "Protected movable objects linked to the building.", "Palissy"],
   ["km_from_saint_denis", "Straight-line distance from the basilica of Saint-Denis.", "Atlas"],
+  ["register, register_id, register_url", "National register the building was joined to outside France: Flanders, Poland or England.", "Inventaris, NID, NHLE"],
+  ["position_approximate", "True when the position is the centre of the town or village, not the building (Polish buildings Wikidata cannot place).", "OpenStreetMap Nominatim"],
 ];
 ---
 <Base title="Data" description="Download the compiled Gothic Atlas dataset as CSV or JSON under the Open Database License, with a field guide and source licences.">
@@ -33,8 +36,9 @@ const fields = [
       <table class="data">
         <thead><tr><th>File</th><th>Contents</th><th class="num">Size</th></tr></thead>
         <tbody>
-          <tr><td><a href="/data/gothic-atlas-buildings.csv" download>gothic-atlas-buildings.csv</a></td><td>One row per building, flat columns. Opens in any spreadsheet.</td><td class="num">{size("gothic-atlas-buildings.csv")} MB</td></tr>
-          <tr><td><a href="/data/gothic-atlas-buildings.json" download>gothic-atlas-buildings.json</a></td><td>Full records: parsed campaigns, protection decisions, photograph and object summaries, neighbours.</td><td class="num">{size("gothic-atlas-buildings.json")} MB</td></tr>
+          <tr><td><a href="/data/gothic-atlas-buildings.csv" download>gothic-atlas-buildings.csv</a></td><td>One row per building, all countries, flat columns. Opens in any spreadsheet.</td><td class="num">{size("gothic-atlas-buildings.csv")} MB</td></tr>
+          <tr><td><a href="/data/gothic-atlas-buildings.json" download>gothic-atlas-buildings.json</a></td><td>Full records for France: parsed campaigns, protection decisions, photograph and object summaries, neighbours.</td><td class="num">{size("gothic-atlas-buildings.json")} MB</td></tr>
+          <tr><td><a href="/data/gothic-atlas-buildings-europe.json" download>gothic-atlas-buildings-europe.json</a></td><td>Full records for every other country: Wikidata identity, start date, designations, neighbours.</td><td class="num">{size("gothic-atlas-buildings-europe.json")} MB</td></tr>
         </tbody>
       </table>
     </section>
@@ -42,7 +46,7 @@ const fields = [
     <section class="stack">
       <h2>Licence</h2>
       <p>The compiled dataset is released under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License 1.0</a>. You may copy, adapt and redistribute it, including commercially, provided you credit Gothic Atlas and its sources and release any derived database under the same licence. ODbL applies because the photograph counts derive from Mémoire metadata, which is itself ODbL.</p>
-      <p>Credit line: <span class="mono">Gothic Atlas (gothic.onuralp.co), from Mérimée, Palissy and Mémoire, Ministère de la Culture, and Wikidata.</span></p>
+      <p>Credit line: <span class="mono">Gothic Atlas (gothic.onuralp.co), from Mérimée, Palissy and Mémoire, Ministère de la Culture, and Wikidata.</span> Outside France also: Inventaris Onroerend Erfgoed (Flanders), Narodowy Instytut Dziedzictwa (Poland), National Heritage List for England (© Historic England, Open Government Licence v3.0), © OpenStreetMap contributors (Nominatim). Country outlines on the map: Natural Earth (public domain).</p>
     </section>
 
     <section class="stack">
@@ -57,7 +61,7 @@ const fields = [
 
     <section class="stack">
       <h2>Rebuild it yourself</h2>
-      <p>The pipeline is a few Python scripts with no dependencies. <span class="mono">pipeline/fetch.py</span> downloads the public exports and queries Wikidata; <span class="mono">pipeline/build.py</span> selects, parses and links the records. The inclusion rule and every parsing choice are in the code and described on the <a href="/about/">About</a> page.</p>
+      <p>The pipeline is a few Python scripts with no dependencies. <span class="mono">pipeline/fetch.py</span> downloads the French public exports and queries Wikidata; <span class="mono">pipeline/world.py</span> fetches the buildings outside France from Wikidata; <span class="mono">pipeline/registers.py</span> joins the Flemish, Polish and English registers; <span class="mono">pipeline/build.py</span> selects, parses and links the records. The inclusion rule and every parsing choice are in the code and described on the <a href="/about/">About</a> page.</p>
     </section>
   </div>
 </Base>

@@ -60,11 +60,19 @@ export const SOURCES = {
   W: { name: "Wikidata", long: "Wikidata (CC0)" },
   P: { name: "Palissy", long: "Base Palissy, Ministère de la Culture (Licence Ouverte 2.0)" },
   Ph: { name: "Mémoire", long: "Base Mémoire, Médiathèque du patrimoine et de la photographie (metadata under ODbL)" },
+  VL: { name: "Inventaris", long: "Inventaris Onroerend Erfgoed, agentschap Onroerend Erfgoed (Flanders Heritage Agency), Modellicentie Gratis Hergebruik v1.0" },
+  PL: { name: "NID", long: "Rejestr zabytków nieruchomych, Narodowy Instytut Dziedzictwa, Poland (CC BY 4.0)" },
+  HE: { name: "NHLE", long: "National Heritage List for England, © Historic England. Contains public sector information licensed under the Open Government Licence v3.0" },
+  OSM: { name: "OSM", long: "© OpenStreetMap contributors, via Nominatim (ODbL): position of the town or village" },
   A: { name: "Atlas", long: "Computed by Gothic Atlas from the sources above" },
 };
+
+// Badge key for the national register a building was joined to.
+export const REG_SRC = { "Inventaris": "VL", "NID register": "PL", "NHLE": "HE" };
 
 export const TYPE_PLURAL = {
   cathedral: "cathedrals", church: "churches", chapel: "chapels", abbey: "abbeys", "abbey church": "abbey churches",
   priory: "priories", convent: "convents", "collegiate church": "collegiate churches", basilica: "basilicas",
   commandery: "commanderies", charterhouse: "charterhouses", monastery: "monasteries", cloister: "cloisters", oratory: "oratories",
+  synagogue: "synagogues", mosque: "mosques", "religious building": "other religious buildings",
 };

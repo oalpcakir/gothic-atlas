@@ -1,7 +1,10 @@
 ---
 import Base from "../layouts/Base.astro";
 import { load, href, fmt, CENTURIES, centuryOf, project, francePath, MAP_BOX, inFrance, TYPE_PLURAL } from "../lib/data.js";
-const { buildings, meta } = load();
+const { buildings: all, meta } = load();
+const buildings = all.filter((b) => b.country === "France");
+const abroad = all.length - buildings.length;
+const nCountries = Object.keys(meta.countries || {}).length - 1;
 
 // Hero plate: every building as a small ink mark, one path per century so the SVG stays light.
 const marks = {};
@@ -12,20 +15,20 @@ for (const b of buildings) {
   (marks[k] ??= []).push(`M${x - 0.9},${y}h1.8M${x},${y - 0.9}v1.8`);
 }
 const types = {};
-for (const b of buildings) types[b.type] = (types[b.type] || 0) + 1;
+for (const b of all) types[b.type] = (types[b.type] || 0) + 1;
 const typeRows = Object.entries(types).sort((a, b) => b[1] - a[1]);
 const photos = buildings.reduce((a, b) => a + (b.photos?.with_image || 0), 0);
 const objects = buildings.reduce((a, b) => a + (b.objects?.count || 0), 0);
 const mostPhotographed = [...buildings].sort((a, b) => (b.photos?.count || 0) - (a.photos?.count || 0)).slice(0, 10);
 const earliest = buildings.filter((b) => b.first && b.campaigns.find((c) => c.from === b.first).precision !== "century").slice(0, 8);
 ---
-<Base description={`An open atlas of ${fmt(meta.count)} Gothic-era churches, abbeys and cathedrals in France, compiled from public heritage records with sources shown for every value.`}>
+<Base description={`An open atlas of ${fmt(meta.count)} Gothic churches, abbeys and cathedrals in France and across Europe, compiled from public heritage records and Wikidata with sources shown for every value.`}>
   <div class="stack" style="--gap:4rem">
     <section class="hero">
       <div class="stack" style="--gap:1.2rem">
         <p class="eyebrow">France, {meta.rule.era_start}–{meta.rule.era_end}</p>
-        <h1>{fmt(meta.count)} buildings of Gothic France, from the public record</h1>
-        <p class="lede">Around 1140 the monks of Saint-Denis rebuilt their choir with pointed arches, ribbed vaults and walls of glass. Within four centuries the idea had reached almost every parish in France. This atlas maps what survives of it, using the state's own heritage registers.</p>
+        <h1>{fmt(buildings.length)} buildings of Gothic France, from the public record</h1>
+        <p class="lede">Around 1140 the monks of Saint-Denis rebuilt their choir with pointed arches, ribbed vaults and walls of glass. Within four centuries the idea had reached almost every parish in France. This atlas maps what survives of it, using the state's own heritage registers, and follows the style across Europe: <a href="/atlas/">{fmt(abroad)} more buildings in {nCountries} other countries</a>, for now from Wikidata.</p>
         <p class="doors">
           <a class="door" href="/atlas/">Open the atlas</a>
           <a class="door" href="/buildings/">Browse the buildings</a>
@@ -50,8 +53,8 @@ const earliest = buildings.filter((b) => b.first && b.campaigns.find((c) => c.fr
     </section>
 
     <section class="numbers" aria-label="The atlas in numbers">
-      <div><b>{fmt(meta.count)}</b><span>protected religious buildings with Gothic-era work</span></div>
-      <div><b>{fmt(buildings.filter((b) => b.level === "confirmed").length)}</b><span>with a Gothic style recorded on Wikidata</span></div>
+      <div><b>{fmt(buildings.length)}</b><span>protected religious buildings in France with Gothic-era work</span></div>
+      <div><b>{fmt(abroad)}</b><span>Gothic religious buildings in {nCountries} other countries, from Wikidata</span></div>
       <div><b>{fmt(photos)}</b><span>digitised archive photographs and drawings linked to them</span></div>
       <div><b>{fmt(objects)}</b><span>protected objects inside: glass, sculpture, furniture</span></div>
     </section>
@@ -63,7 +66,7 @@ const earliest = buildings.filter((b) => b.first && b.campaigns.find((c) => c.fr
           <thead><tr><th>Type</th><th class="num">Buildings</th></tr></thead>
           <tbody>{typeRows.map(([t, n]) => <tr><td>{TYPE_PLURAL[t] ? TYPE_PLURAL[t][0].toUpperCase() + TYPE_PLURAL[t].slice(1) : t}</td><td class="num">{fmt(n)}</td></tr>)}</tbody>
         </table>
-        <p class="caption">A building is included when Mérimée dates one of its campaigns between {meta.rule.era_start} and {meta.rule.era_end}, or when Wikidata records a Gothic style. <a href="/about/">How the list is made</a>.</p>
+        <p class="caption">In France a building is included when Mérimée dates one of its campaigns between {meta.rule.era_start} and {meta.rule.era_end}, or when Wikidata records a Gothic style; elsewhere when Wikidata records a Gothic style. <a href="/about/">How the list is made</a>.</p>
       </div>
       <div class="stack">
         <h2>Earliest closely dated campaigns</h2>

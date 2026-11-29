@@ -16,6 +16,7 @@ A bare "12e siècle" does not count as Gothic-era: most 12th-century churches ar
 import collections, csv, json, math, re, unicodedata, urllib.parse
 from common import RAW, CACHE, OUT, ROOT, pop_rows, religious_type
 from glossary import CRAFT, DENOMINATION, en, owners
+import registers, world
 
 ERA_START, ERA_END = 1140, 1600
 
@@ -105,7 +106,7 @@ def load_wikidata():
         if m and int(r["prec"]) >= 7:
             q = qid(r["item"]); inc[q] = min(inc.get(q, 9999), int(m[1]))
     img = {q: urllib.parse.unquote(v.rsplit("/", 1)[-1]) for q, v in one("image").items()}
-    return dict(pa2q=pa2q, styles=styles, label=one("label_en"), commons=one("commons"), image=img,
+    return dict(gothic=gothic, pa2q=pa2q, styles=styles, label=one("label_en"), commons=one("commons"), image=img,
                 enwiki=one("enwiki"), frwiki=one("frwiki"), inception=inc)
 
 
@@ -157,7 +158,7 @@ def load_merimee(W):
             "decor": split(r["Technique_du_decor_porte_de_l_edifice"]),
             "merimee_updated": r["Date_de_la_derniere_mise_a_jour"],
             "inventaire": [x for x in split(r["Renvoi_vers_une_notice_de_la_base_Merimee_ou_Palissy"]) if x.startswith("IA")],
-            "wikidata": q, "objects": None, "photos": None,
+            "wikidata": q, "objects": None, "photos": None, "country": "France", "country_q": "Q142",
         }
         if q:
             b["name_en"], b["commons"], b["image_file"] = W["label"].get(q), W["commons"].get(q), W["image"].get(q)
@@ -297,13 +298,18 @@ def main():
     W = load_wikidata()
     B = load_merimee(W)
     print(f"{len(B)} buildings selected", collections.Counter(b["level"] for b in B.values()))
+    if (RAW / "wd_world_entities.json").exists():
+        X, dropped = world.load(W["gothic"], (ERA_START, ERA_END))
+        print(f"{len(X)} buildings outside France from Wikidata", dict(dropped))
+        B.update(X)
+        print("registers:", dict(registers.apply(B, (ERA_START, ERA_END))))
     add_palissy(B); print("palissy:", sum(1 for b in B.values() if b["objects"]), "buildings with objects")
     add_memoire(B); print("memoire:", sum(1 for b in B.values() if b["photos"]), "buildings with photo records")
     add_neighbours(B)
     print("commons images:", add_commons(B))
     print("curated dossiers:", add_curated(B), "| lidar:", sum(1 for b in B.values() if b.get("lidar")), "shown,", sum(1 for b in B.values() if b.get("lidar_held")), "held")
     rows = sorted(B.values(), key=lambda b: (b["first"] or 9999, b["id"]))
-    meta = {"generated": json.load(open(RAW / "fetched.json"))["fetched"], "count": len(rows),
+    meta = {"generated": max(json.load(open(f))["fetched"] for f in (RAW / "fetched.json", RAW / "wd_world_fetched.json") if f.exists()), "count": len(rows),
             "rule": {"era_start": ERA_START, "era_end": ERA_END}}
     OUT.mkdir(exist_ok=True)
     json.dump({"meta": meta, "buildings": rows}, open(OUT / "buildings.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -311,35 +317,44 @@ def main():
     pub = ROOT / "site" / "public" / "data"
     pub.mkdir(parents=True, exist_ok=True)
     types = sorted({b["type"] for b in rows}); regions = sorted({b["region"] for b in rows})
-    atlas = {"meta": meta, "types": types, "regions": regions,
-             "cols": ["id", "name", "commune", "dept", "region", "type", "level", "first", "lat", "lon", "protected", "photos", "objects", "search"],
+    countries = [c for c, _ in collections.Counter(b["country"] for b in rows).most_common()]
+    meta["countries"] = dict(collections.Counter(b["country"] for b in rows).most_common())
+    atlas = {"meta": meta, "types": types, "regions": regions, "countries": countries,
+             "cols": ["id", "name", "commune", "dept", "region", "type", "level", "first", "lat", "lon", "protected", "photos", "objects", "search", "country"],
              "rows": [[b["id"], b["name"], b["commune"], b["dept"], regions.index(b["region"]), types.index(b["type"]),
                        1 if b["level"] == "confirmed" else 0, b["first"], b["lat"], b["lon"], b["protected_since"],
                        (b["photos"] or {}).get("with_image", 0), (b["objects"] or {}).get("count", 0),
-                       slug_ascii(f'{b["name"]} {b["commune"]} {b.get("name_en") or ""}')] for b in rows]}
+                       slug_ascii(f'{b["name"]} {b["commune"]} {b.get("name_en") or ""} {b["country"]}'), countries.index(b["country"])] for b in rows]}
     json.dump(atlas, open(pub / "atlas.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
-    cols = ["id", "name", "name_en", "type", "commune", "insee", "dept", "dept_name", "region", "lat", "lon", "level", "styles",
+    cols = ["id", "country", "name", "name_en", "type", "commune", "insee", "dept", "dept_name", "region", "lat", "lon", "level", "styles",
             "first_gothic_campaign_from", "first_gothic_campaign", "campaigns", "protected_since", "protection", "world_heritage",
             "authors", "wikidata", "commons_category", "wikipedia_en", "wikipedia_fr", "photo_records", "earliest_photo", "protected_objects",
-            "stained_glass_records", "km_from_saint_denis", "merimee_url"]
+            "stained_glass_records", "km_from_saint_denis", "merimee_url", "register", "register_id", "register_url", "position_approximate"]
     def flat(b):
-        return {"id": b["id"], "name": b["name"], "name_en": b.get("name_en"), "type": b["type"], "commune": b["commune"], "insee": b["insee"],
+        return {"id": b["id"], "country": b["country"], "name": b["name"], "name_en": b.get("name_en"), "type": b["type"], "commune": b["commune"], "insee": b["insee"],
                 "dept": b["dept"], "dept_name": b["dept_name"], "region": b["region"], "lat": b["lat"], "lon": b["lon"], "level": b["level"],
                 "styles": "; ".join(b["styles"]), "first_gothic_campaign_from": b["first"], "first_gothic_campaign": b["first_label"],
-                "campaigns": "; ".join(f'{c["fr"]} ({c["role"]})' for c in b["campaigns"]), "protected_since": b["protected_since"],
-                "protection": "; ".join(f'{p["date"]} {p["kind"]}' for p in b["protection"]), "world_heritage": b["world_heritage"],
+                "campaigns": "; ".join(f'{c["fr"] or c["label"]} ({c["role"]})' for c in b["campaigns"]), "protected_since": b["protected_since"],
+                "protection": "; ".join([f'{p["date"]} {p["kind"]}' for p in b["protection"]] + [f'{d["since"] or ""} {d["label"]}'.strip() for d in b.get("designations", [])]), "world_heritage": b["world_heritage"],
                 "authors": "; ".join(b["authors"]), "wikidata": b["wikidata"], "commons_category": b.get("commons"),
                 "wikipedia_en": b.get("enwiki"), "wikipedia_fr": b.get("frwiki"), "photo_records": (b["photos"] or {}).get("count", 0),
                 "earliest_photo": (b["photos"] or {}).get("earliest"), "protected_objects": (b["objects"] or {}).get("count", 0),
                 "stained_glass_records": (b["objects"] or {}).get("stained_glass", 0), "km_from_saint_denis": b.get("km_saint_denis"),
-                "merimee_url": f'https://pop.culture.gouv.fr/notice/merimee/{b["id"]}'}
+                "merimee_url": f'https://pop.culture.gouv.fr/notice/merimee/{b["id"]}' if b["country"] == "France" else None,
+                "register": (b.get("register") or {}).get("name"), "register_id": (b.get("register") or {}).get("id"),
+                "register_url": (b.get("register") or {}).get("url"), "position_approximate": bool(b.get("approx_position"))}
     with open(pub / "gothic-atlas-buildings.csv", "w", encoding="utf-8-sig", newline="") as fh:
         w = csv.DictWriter(fh, cols); w.writeheader(); w.writerows(flat(b) for b in rows)
     # Public JSON: same records without empty fields and without site-only helpers, to keep the file well under 25 MB.
-    slim = [{k: v for k, v in b.items() if v not in (None, "", [], False) and k not in ("nearby", "image", "lidar", "lidar_held", "lidar_missing")} for b in rows]
-    json.dump({"meta": meta, "licence": "ODbL 1.0", "buildings": slim}, open(pub / "gothic-atlas-buildings.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    for f in (OUT / "buildings.json", pub / "atlas.json", pub / "gothic-atlas-buildings.csv", pub / "gothic-atlas-buildings.json"):
+    slim = [{k: v for k, v in b.items() if v not in (None, "", [], False) and k not in ("nearby", "image", "lidar", "lidar_held", "lidar_missing", "ext")} for b in rows]
+    # Split in two so each file stays under the 25 MiB limit of a static asset: France (the file's original
+    # content, same address) and every other country.
+    json.dump({"meta": meta, "licence": "ODbL 1.0", "buildings": [b for b in slim if b["country"] == "France"]},
+              open(pub / "gothic-atlas-buildings.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    json.dump({"meta": meta, "licence": "ODbL 1.0", "buildings": [b for b in slim if b["country"] != "France"]},
+              open(pub / "gothic-atlas-buildings-europe.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    for f in (OUT / "buildings.json", pub / "atlas.json", pub / "gothic-atlas-buildings.csv", pub / "gothic-atlas-buildings.json", pub / "gothic-atlas-buildings-europe.json"):
         print(f"{f.relative_to(ROOT)}  {f.stat().st_size / 1e6:.1f} MB")
 
 

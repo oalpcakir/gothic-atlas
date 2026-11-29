@@ -2,23 +2,30 @@
 import Base from "../layouts/Base.astro";
 import { load, fmt, SOURCES } from "../lib/data.js";
 import { CONTACT, PUBLISHER } from "../config.js";
-const { meta, buildings } = load();
+const { meta, buildings: all } = load();
+const buildings = all.filter((b) => b.country === "France");
+const abroad = all.filter((b) => b.country !== "France");
+const wdDated = abroad.filter((b) => !b.reg_dated);
+const abroadDated = wdDated.filter((b) => b.first).length;
+const abroadLate = wdDated.filter((b) => b.campaigns.length && !b.first).length;
+const reg = (short) => abroad.filter((b) => b.register?.short === short).length;
+const approx = abroad.filter((b) => b.approx_position).length;
 const era = buildings.filter((b) => b.level === "era").length;
 const confirmed = buildings.length - era;
 const undated = buildings.filter((b) => !b.first).length;
 const centuryOnly = buildings.filter((b) => b.first && b.campaigns.find((c) => c.from === b.first).precision === "century").length;
-const noCoord = buildings.filter((b) => b.lat == null).length;
+const noCoord = all.filter((b) => b.lat == null).length;
 ---
 <Base title="About" description="How Gothic Atlas selects buildings, what its dates mean, where each value comes from and what the data cannot tell you.">
   <div class="stack prose" style="--gap:2.4rem">
     <header class="stack">
       <p class="eyebrow">About</p>
       <h1>Method, sources and limits</h1>
-      <p>Gothic Atlas is a non-commercial, open-source reference on Gothic architecture, starting with France. It is written for general readers and built so that a specialist can check every value against its source.</p>
+      <p>Gothic Atlas is a non-commercial, open-source reference on Gothic architecture. It began with France, where the state's heritage registers are open and detailed, and now also covers the rest of Europe from Wikidata and, where they are open, national registers. It is written for general readers and built so that a specialist can check every value against its source.</p>
     </header>
 
     <section class="stack">
-      <h2>Which buildings are included</h2>
+      <h2>Which buildings are included: France</h2>
       <p>The starting point is Mérimée, the Ministry of Culture's register of buildings protected as Monuments historiques. From it we keep religious buildings: churches, chapels, cathedrals, collegiate churches, basilicas, abbeys, priories, convents and a few related types. A building then enters the atlas on one of two grounds.</p>
       <table class="data">
         <thead><tr><th>Evidence</th><th>Rule</th><th class="num">Buildings</th></tr></thead>
@@ -29,6 +36,22 @@ const noCoord = buildings.filter((b) => b.lat == null).length;
       </table>
       <p>The first rule is about date, not style. A Romanesque church that gained a chapel in 1520 is in; so is a Renaissance church of 1580. The second rule is stricter but covers few buildings, because few have a style recorded. Pages and maps always say which rule applies.</p>
       <p>A record dated only "12th century" does not qualify on date. Most twelfth-century churches in France are Romanesque, and the record does not say which half of the century is meant. Records dated to the second half, third or fourth quarter, or the middle of the twelfth century do qualify.</p>
+    </section>
+
+    <section class="stack">
+      <h2>Outside France</h2>
+      <p>For the {fmt(abroad.length)} buildings in other countries the starting point is Wikidata. A building is included when Wikidata records a Gothic architectural style for it (P149, any subclass of Gothic architecture) and a religious-building type (P31, any subclass of religious building). Buildings whose start of construction is after {meta.rule.era_end} are left out, because a Gothic style on a building begun later is nearly always Gothic Revival.</p>
+      <p>Where no register dates the building, the date shown is Wikidata's start of construction (P571). For {fmt(abroadDated)} buildings it falls in {meta.rule.era_start}–{meta.rule.era_end}; for {fmt(abroadLate)} it is earlier, usually a Romanesque or older foundation later rebuilt in Gothic, and the Gothic work itself is undated. Heritage designations come from Wikidata (P1435).</p>
+      <p>Three national registers are joined so far, through the register ids that Wikidata stores. They add buildings Wikidata does not know, dates, and the official record:</p>
+      <table class="data">
+        <thead><tr><th>Register</th><th>What it adds</th><th class="num">Buildings</th></tr></thead>
+        <tbody>
+          <tr><td>Flanders: {SOURCES.VL.long}</td><td>Objects whose style is recorded as “gotiek” and whose type is religious. Objects found only in the register are included when one of their datings falls in {meta.rule.era_start}–{meta.rule.era_end}, because the register also tags a medieval tower on a rebuilt church as Gothic.</td><td class="num">{fmt(reg("Inventaris"))}</td></tr>
+          <tr><td>Poland: {SOURCES.PL.long}</td><td>Religious buildings whose architectural style is recorded as “gotycki”, with their dating (“XV w.”, “4. ćw. XIV w.”). The open file has no coordinates: a building Wikidata can place takes Wikidata's position; the others ({fmt(approx)}) sit at the centre of their town or village, from OpenStreetMap Nominatim, and say so.</td><td class="num">{fmt(reg("NID register"))}</td></tr>
+          <tr><td>England: {SOURCES.HE.long}</td><td>Grade and listing date for buildings already selected from Wikidata. The open list has no dating or style.</td><td class="num">{fmt(reg("NHLE"))}</td></tr>
+        </tbody>
+      </table>
+      <p>Other registers were checked and left out for now: the Netherlands, Czechia, Austria, Switzerland, Wales and Scotland publish no style or dating in their open data; Bavaria's licence forbids derived works; Slovakia's and Catalonia's carry no clear licence; Spain and Italy have no national bulk download that could be reached. Wikidata still covers those countries.</p>
     </section>
 
     <section class="stack">
@@ -43,13 +66,17 @@ const noCoord = buildings.filter((b) => b.lat == null).length;
         <thead><tr><th>Badge</th><th>Source and licence</th><th>Used for</th></tr></thead>
         <tbody>
           <tr><td><abbr class="src">Mérimée</abbr></td><td>{SOURCES.M.long}</td><td>Identity, location, campaigns, protection, history text</td></tr>
-          <tr><td><abbr class="src">Wikidata</abbr></td><td>{SOURCES.W.long}</td><td>Style, English names, links to Wikipedia and Commons</td></tr>
+          <tr><td><abbr class="src">Wikidata</abbr></td><td>{SOURCES.W.long}</td><td>Style, English names, links to Wikipedia and Commons; outside France also identity, location, start date and designations</td></tr>
           <tr><td><abbr class="src">Palissy</abbr></td><td>{SOURCES.P.long}</td><td>Protected objects inside each building</td></tr>
           <tr><td><abbr class="src">Mémoire</abbr></td><td>{SOURCES.Ph.long}</td><td>Counts, dates and captions of archive photographs</td></tr>
+          <tr><td><abbr class="src">Inventaris</abbr></td><td>{SOURCES.VL.long}</td><td>Flemish buildings: identity, type, dating, protection, description</td></tr>
+          <tr><td><abbr class="src">NID</abbr></td><td>{SOURCES.PL.long}</td><td>Polish buildings: identity, function, dating, material, register entry</td></tr>
+          <tr><td><abbr class="src">NHLE</abbr></td><td>{SOURCES.HE.long}</td><td>English buildings: grade and listing date</td></tr>
+          <tr><td><abbr class="src">OSM</abbr></td><td>{SOURCES.OSM.long}</td><td>Approximate position of Polish buildings no other source places</td></tr>
           <tr><td><abbr class="src">Atlas</abbr></td><td>{SOURCES.A.long}</td><td>Types, date spans, distances, neighbours</td></tr>
         </tbody>
       </table>
-      <p>Photographs shown on building pages come from Wikimedia Commons and carry their own author and licence. Photographs from the Mémoire archive are linked, not shown: most are not openly licensed. Department boundaries and the outline of France are from IGN ADMIN EXPRESS (Licence Ouverte 2.0).</p>
+      <p>Photographs shown on building pages come from Wikimedia Commons and carry their own author and licence. Photographs from the Mémoire archive are linked, not shown: most are not openly licensed. Department boundaries and the outline of France are from IGN ADMIN EXPRESS (Licence Ouverte 2.0); other country outlines from Natural Earth (public domain).</p>
     </section>
 
     <section class="stack">

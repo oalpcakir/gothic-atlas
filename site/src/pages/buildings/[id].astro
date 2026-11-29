@@ -3,7 +3,7 @@ import Base from "../../layouts/Base.astro";
 import Src from "../../components/Src.astro";
 import Tr from "../../components/Tr.astro";
 import Dossier from "../../components/Dossier.astro";
-import { load, href, fmt, centuryOf, project, MAP_BOX, inFrance } from "../../lib/data.js";
+import { load, href, fmt, centuryOf, project, MAP_BOX, inFrance, REG_SRC } from "../../lib/data.js";
 
 export function getStaticPaths() {
   return load().buildings.map((b) => ({ params: { id: b.id.toLowerCase() }, props: { b } }));
@@ -19,7 +19,12 @@ const TW = 600, TL = 8, X0 = 1000, X1 = 2000;
 const tx = (y) => TL + ((Math.min(Math.max(y, X0), X1) - X0) / (X1 - X0)) * (TW - TL * 2);
 const TH = 34 + dated.length * 18;
 
-const pos = inFrance(b) ? project(b.lon, b.lat) : null;
+const fr = b.country === "France";
+const R = b.register;
+const RS = R ? REG_SRC[R.short] : null;
+// Source of the identity fields: Mérimée in France, Wikidata for buildings selected there, else the national register.
+const S = fr ? "M" : b.id.startsWith("Q") ? "W" : RS;
+const pos = fr && inFrance(b) ? project(b.lon, b.lat) : null;
 const nearby = (b.nearby || []).map((n) => ({ ...n, b: byId.get(n.id) })).filter((n) => n.b);
 const ph = b.photos, ob = b.objects;
 const decMax = ph ? Math.max(...ph.decades.map((d) => d[1]), 1) : 1;
@@ -40,20 +45,24 @@ ${decades.map((d, i) => { const n = decMap[d] || 0; const h = (n / decMax) * 70;
   return `<rect x="${x}" y="${86 - h}" width="28" height="${n ? Math.max(h, 1.5) : 0}" fill="var(--ink)"><title>${d}s: ${n}</title></rect>` + (i % 2 === 0 ? `<text x="${x}" y="102">${d}</text>` : "") + (n ? `<text x="${x + 14}" y="${82 - h}" text-anchor="middle">${n}</text>` : ""); }).join("")}
 <line x1="6" x2="594" y1="86.5" y2="86.5" stroke="var(--ink)"/></svg>`;
 const kindLabel = { classified: "Classified (classé MH)", inscribed: "Inscribed (inscrit MH)", delisted: "Removed from the list" };
-const title = `${b.name}, ${b.commune}`;
-const desc = `${cap(b.type)} in ${b.commune} (${b.dept_name})${b.first_label ? `, Gothic-era building campaign: ${b.first_label}` : ""}. Dates, protection history, archive photographs and protected objects, with sources.`;
+const title = b.commune ? `${b.name}, ${b.commune}` : b.name;
+const where = [b.commune, fr ? b.dept_name : b.country].filter(Boolean).join(", ");
+const desc = fr
+  ? `${cap(b.type)} in ${b.commune} (${b.dept_name})${b.first_label ? `, Gothic-era building campaign: ${b.first_label}` : ""}. Dates, protection history, archive photographs and protected objects, with sources.`
+  : `Gothic ${b.type} in ${where}${b.styles.length ? ` (${b.styles.join(", ")})` : ""}. Dates, heritage designations and links, with sources.`;
 const cite = `Gothic Atlas, "${title}" (${b.id}), data compiled ${meta.generated}. https://gothic.onuralp.co${href(b)}`;
 ---
 <Base title={title} description={desc}>
   <article class="stack" style="--gap:2.6rem">
     <header class="stack" style="--gap:.7rem">
-      <p class="eyebrow"><a href="/buildings/">Buildings</a> / {b.region} / {b.dept_name}</p>
+      <p class="eyebrow"><a href="/buildings/">Buildings</a> / {fr ? <>{b.region} / {b.dept_name}</> : <><a href={`/buildings/?country=${encodeURIComponent(b.country)}`}>{b.country}</a>{b.region && b.region !== b.country ? <> / {b.region}</> : null}</>}</p>
       <h1>{b.name}</h1>
-      <p class="where">{b.commune}{b.address ? <span class="muted">, {b.address}</span> : null}</p>
+      <p class="where">{fr ? b.commune : where}{b.address ? <span class="muted">, {b.address}</span> : null}</p>
       {(b.dossier?.name_en || b.name_en) && (b.dossier?.name_en || b.name_en) !== b.name ? <p class="muted">Known in English as {b.dossier?.name_en || b.name_en}<Src s="W" /></p> : null}
       <p class="tags">
         <span class="tag solid">{b.type}</span>
         {b.level === "confirmed" ? <span class="tag">Gothic style: {b.styles.join(", ")}</span> : <span class="tag">Gothic-era campaign</span>}
+        {b.religion ? <span class="tag">{b.religion}</span> : null}
         {b.world_heritage ? <span class="tag">World Heritage</span> : null}
       </p>
     </header>
@@ -71,7 +80,7 @@ const cite = `Gothic Atlas, "${title}" (${b.id}), data compiled ${meta.generated
           </figure>
         ) : null}
 
-        <section class="stack">
+        {fr ? (<section class="stack">
           <h2>Building campaigns</h2>
           {dated.length
             ? <div class="scroll-x" set:html={timelineSvg}></div>
@@ -80,7 +89,20 @@ const cite = `Gothic Atlas, "${title}" (${b.id}), data compiled ${meta.generated
             {b.campaigns.map((c) => <li><span class="mono">{c.from ? `${c.from}–${c.to}` : "undated"}</span> {cap(c.label)} <span class="muted">· {c.role} campaign · “{c.fr}”</span></li>)}
           </ul>
           <p class="caption">Filled bars are main campaigns, outlined bars secondary ones. A century in Mérimée means "some time in that century", so a bar shows the span of uncertainty, not the length of the works.<Src s="M" /></p>
-        </section>
+        </section>) : (<section class="stack">
+          <h2>Dates</h2>
+          {b.reg_dated ? (
+            <>
+              <ul class="plain">
+                {b.campaigns.map((c) => <li><span class="mono">{c.from}–{c.to}</span>{c.precision !== "year" ? <> {cap(c.label)}</> : null}</li>)}
+              </ul>
+              <p class="caption">Dating in the {R.name}: “{R.dating.join("”, “")}”.<Src s={RS} />{b.campaigns.some((c) => c.precision !== "year") ? " A century or part of one means “some time in that span”: the bar is the uncertainty, not the length of the works." : null}{b.wd_inception ? <> Wikidata gives {b.wd_inception} as the start of construction.<Src s="W" /></> : null}</p>
+            </>
+          ) : b.campaigns.length
+            ? <p>Wikidata gives the start of construction as <strong>{b.campaigns[0].label}</strong>{b.campaigns[0].precision === "century" ? <> (some time in that century)</> : null}.<Src s="W" /> {b.first ? null : <>That is outside the Gothic era ({meta.rule.era_start}–{meta.rule.era_end}): the Gothic work belongs to a later rebuilding that Wikidata does not date.</>}</p>
+            : <p class="muted">Wikidata gives no start date for this building. It is included because Wikidata records a Gothic style.<Src s="W" /></p>}
+          {!b.reg_dated ? <p class="caption">{R ? `The ${R.name} gives no dating in its open data.` : "No open national register with dating has been joined for this country yet."}</p> : null}
+        </section>)}
 
         {b.historique ? (
           <section class="stack">
@@ -103,19 +125,25 @@ const cite = `Gothic Atlas, "${title}" (${b.id}), data compiled ${meta.generated
           </figure>
         ) : null}
         <dl class="facts">
-          <dt>Type</dt><dd>{b.denomination_en.join(", ")}<Src s="M" /></dd>
-          {b.first_label ? <><dt>Gothic from</dt><dd>{cap(b.first_label)}<Src s="M" /></dd></> : null}
+          <dt>Type</dt><dd>{b.denomination_en.join(", ")}<Src s={S} /></dd>
+          {!fr ? <><dt>Country</dt><dd>{b.country}<Src s={S} /></dd></> : null}
+          {!fr && b.lat != null ? <><dt>Position</dt><dd class="mono">{b.lat.toFixed(4)}, {b.lon.toFixed(4)}{b.approx_position ? <span class="muted"> (centre of {b.commune}, approximate; © OpenStreetMap contributors)</span> : null}<Src s={b.approx_position ? "OSM" : b.wikidata && !b.id.startsWith("VL") ? "W" : S} /></dd></> : null}
+          {R?.grade ? <><dt>Listed</dt><dd>Grade {R.grade}<Src s={RS} /></dd></> : null}
+          {R?.material ? <><dt>Material</dt><dd lang={R.lang}>{R.material}<Src s={RS} /></dd></> : null}
+          {b.diocese ? <><dt>Diocese</dt><dd>{b.diocese}<Src s="W" /></dd></> : null}
+          {b.first_label ? <><dt>Gothic from</dt><dd>{cap(b.first_label)}<Src s={S} /></dd></> : null}
           {b.dated_years.length ? <><dt>Dated years</dt><dd class="mono">{b.dated_years.join(", ")}<Src s="M" /></dd></> : null}
           {b.wd_inception ? <><dt>Inception</dt><dd class="mono">{b.wd_inception}<Src s="W" /></dd></> : null}
-          {b.authors.length ? <><dt>Builders</dt><dd>{b.authors.join("; ")}<Src s="M" /></dd></> : null}
+          {b.authors.length ? <><dt>{fr ? "Builders" : "Architects"}</dt><dd>{b.authors.join("; ")}<Src s={S} /></dd></> : null}
           {b.wd_architects?.length ? <><dt>Architects</dt><dd>{b.wd_architects.join("; ")}<Src s="W" /></dd></> : null}
-          {b.protected_since ? <><dt>Protected</dt><dd>since <span class="mono">{b.protected_since}</span><Src s="M" /></dd></> : null}
+          {b.protected_since ? <><dt>Protected</dt><dd>since <span class="mono">{b.protected_since}</span><Src s={S} /></dd></> : null}
           {b.ownership ? <><dt>Owner</dt><dd>{b.ownership_en}<Src s="M" /></dd></> : null}
           {b.km_saint_denis != null ? <><dt>From Saint-Denis</dt><dd><span class="mono">{fmt(b.km_saint_denis)} km</span><Src s="A" /></dd></> : null}
           <dt>Record</dt><dd class="mono">{b.id}</dd>
         </dl>
         <ul class="plain links">
-          <li><a href={`https://pop.culture.gouv.fr/notice/merimee/${b.id}`}>Mérimée record on POP</a></li>
+          {fr ? <li><a href={`https://pop.culture.gouv.fr/notice/merimee/${b.id}`}>Mérimée record on POP</a></li> : null}
+          {R ? <li><a href={R.url}>{R.short} record {R.id.replace(/^PL\.1\.9\.ZIPOZ\./, "")}</a></li> : null}
           {b.inventaire.map((i) => <li><a href={`https://pop.culture.gouv.fr/notice/merimee/${i}`}>Inventaire général dossier {i}</a></li>)}
           {b.enwiki ? <li><a href={b.enwiki}>Wikipedia (English)</a></li> : null}
           {b.frwiki ? <li><a href={b.frwiki}>Wikipédia (français)</a></li> : null}
@@ -124,6 +152,32 @@ const cite = `Gothic Atlas, "${title}" (${b.id}), data compiled ${meta.generated
         </ul>
       </aside>
     </div>
+
+    {R ? (
+      <section class="stack">
+        <h2>In the national register</h2>
+        <p><a href={R.url}>{R.title}</a> <span class="muted">· {R.name}, record {R.id}</span><Src s={RS} /></p>
+        <dl class="facts">
+          {R.types?.length ? <><dt>Type</dt><dd lang={R.lang}>{R.types.join(", ")}</dd></> : null}
+          {R.styles?.length ? <><dt>Style</dt><dd lang={R.lang}>{R.styles.join(", ")}</dd></> : null}
+          {R.dating?.length ? <><dt>Dating</dt><dd lang={R.lang}>{R.dating.join(", ")}</dd></> : null}
+          {R.designations.map((d) => <><dt>{d.since || "Designated"}</dt><dd lang={R.lang}>{d.label}</dd></>)}
+        </dl>
+        {R.summary ? <blockquote lang={R.lang}>{R.summary}</blockquote> : null}
+        <p class="caption">As written in the register{R.lang !== "en" ? ", untranslated" : ""}. Licence: {R.licence}. {R.lang !== "en" ? <Tr text={[R.title, R.summary || "", ...(R.types || []), ...(R.dating || [])]} from={R.lang} /> : null}</p>
+      </section>
+    ) : null}
+
+    {b.designations?.length ? (
+      <section class="stack">
+        <h2>Heritage designations</h2>
+        <table class="data">
+          <thead><tr><th>Since</th><th>Designation</th></tr></thead>
+          <tbody>{b.designations.map((d) => <tr><td class="mono">{d.since || "—"}</td><td><a href={`https://www.wikidata.org/wiki/${d.id}`}>{d.label}</a></td></tr>)}</tbody>
+        </table>
+        <p class="caption">As recorded on Wikidata.<Src s="W" /></p>
+      </section>
+    ) : null}
 
     {b.protection.length ? (
       <section class="stack">
@@ -176,7 +230,11 @@ const cite = `Gothic Atlas, "${title}" (${b.id}), data compiled ${meta.generated
     <section class="stack cite">
       <h2>Cite this page</h2>
       <p class="mono">{cite}</p>
-      <p class="caption">Mérimée record last updated {b.merimee_updated || "n/a"}. Found an error? The record of reference is Mérimée; corrections made there reach this page at the next data refresh.</p>
+      {fr
+        ? <p class="caption">Mérimée record last updated {b.merimee_updated || "n/a"}. Found an error? The record of reference is Mérimée; corrections made there reach this page at the next data refresh.</p>
+        : b.id.startsWith("Q")
+          ? <p class="caption">Found an error? This page is compiled from <a href={`https://www.wikidata.org/wiki/${b.wikidata}`}>Wikidata {b.wikidata}</a>{R ? <> and the <a href={R.url}>{R.name}</a></> : null}; corrections made there reach this page at the next data refresh.</p>
+          : <p class="caption">Found an error? The record of reference is the <a href={R.url}>{R.name}</a>; corrections made there reach this page at the next data refresh.</p>}
     </section>
   </article>
 </Base>

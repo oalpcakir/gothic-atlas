@@ -9,7 +9,7 @@ Uses the small-scale ("PE") cartographic edition, simplifies it for the web and 
 import json
 from shapely.geometry import mapping, shape
 from shapely.ops import unary_union
-from common import ROOT, http
+from common import RAW, ROOT, http
 
 LAYER = "ADMINEXPRESS-COG-CARTO-PE.2026:departement"
 WFS = ("https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES={}"
@@ -51,5 +51,36 @@ def main():
     print(f"{p.name} {p.stat().st_size / 1e3:.0f} KB, {q.name} {q.stat().st_size / 1e3:.0f} KB, outline is {outline.geom_type}")
 
 
+NE_URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson"
+NE_SOURCE = "Natural Earth 1:50m Admin 0 countries, v5.1.2 (public domain)"
+EUROPE = (-25.0, 27.0, 45.0, 72.0)  # lon/lat box drawn on the Atlas map (Canaries to Cyprus, Iceland to Crete)
+
+
+def europe():
+    """Country outlines around Europe from Natural Earth, for the Atlas map: site/public/data/europe-countries.geojson."""
+    from shapely.geometry import box
+    src = RAW / "naturalearth" / "ne_50m_admin_0_countries.geojson"
+    if not src.exists():
+        src.parent.mkdir(parents=True, exist_ok=True); http(NE_URL, src)
+    clip = box(*EUROPE)
+    feats = []
+    for f in json.load(open(src, encoding="utf-8"))["features"]:
+        g = shape(f["geometry"])
+        if not g.intersects(clip):
+            continue
+        g = g.intersection(clip).simplify(0.02, preserve_topology=True)
+        if g.is_empty or g.geom_type not in ("Polygon", "MultiPolygon"):
+            continue
+        p = f["properties"]
+        feats.append({"type": "Feature", "properties": {"iso": p.get("ISO_A2_EH") or p.get("ISO_A2"), "name": p["NAME"]}, "geometry": rounded(g, 3)})
+    p = ROOT / "site" / "public" / "data" / "europe-countries.geojson"
+    json.dump({"type": "FeatureCollection", "source": NE_SOURCE, "features": feats}, open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print(f"{p.name}: {len(feats)} countries, {p.stat().st_size / 1e3:.0f} KB")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    if "europe" in sys.argv[1:]:
+        europe()
+    else:
+        main(); europe()
