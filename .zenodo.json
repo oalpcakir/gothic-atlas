@@ -1,0 +1,12 @@
+{
+  "title": "Gothic Atlas: an open dataset of Gothic churches, abbeys and cathedrals in Europe",
+  "upload_type": "dataset",
+  "description": "<p>15,917 Gothic religious buildings in 38 countries, compiled from the French Mérimée, Palissy and Mémoire registers (Ministère de la Culture), the Flemish Inventaris Onroerend Erfgoed, the Polish NID register of immovable monuments, the National Heritage List for England (Historic England) and Wikidata. Each record keeps its source, its dated building campaigns where a register gives them, its heritage protection and its links.</p><p>The compiled data is in <code>data/buildings.json</code> and <code>site/public/data/</code> (CSV and JSON). The Python pipeline that builds it and the static site published at https://gothic.onuralp.co are included.</p><p>Data: Open Database License 1.0. Code: MIT. Text written for the site: CC BY 4.0.</p>",
+  "creators": [{ "name": "Gothic Atlas project" }],
+  "license": "odbl-1.0",
+  "keywords": ["Gothic architecture", "medieval architecture", "cultural heritage", "open data", "Wikidata", "digital humanities", "Europe"],
+  "related_identifiers": [
+    { "identifier": "https://gothic.onuralp.co", "relation": "isDocumentedBy", "resource_type": "other" }
+  ],
+  "language": "eng"
+}

@@ -1,7 +1,8 @@
 # Gothic Atlas
 
-An open, non-commercial atlas of Gothic architecture, starting with France. It compiles public heritage
-registers into one linked dataset and publishes it as a static site at `gothic.onuralp.co`.
+An open, non-commercial atlas of Gothic architecture in Europe: 15,917 churches, abbeys and cathedrals in
+38 countries. It compiles public heritage registers (France, Flanders, Poland, England) and Wikidata into one
+linked dataset and publishes it as a static site at `gothic.onuralp.co`. To cite it, see `CITATION.cff`.
 
 ## Layout
 
