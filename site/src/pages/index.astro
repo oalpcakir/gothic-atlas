@@ -1,109 +1,318 @@
 ---
 import Base from "../layouts/Base.astro";
-import { load, href, fmt, CENTURIES, centuryOf, project, francePath, MAP_BOX, inFrance, TYPE_PLURAL } from "../lib/data.js";
-const { buildings: all, meta } = load();
-const buildings = all.filter((b) => b.country === "France");
-const abroad = all.length - buildings.length;
-const nCountries = Object.keys(meta.countries || {}).length - 1;
-
-// Hero plate: every building as a small ink mark, one path per century so the SVG stays light.
-const marks = {};
-for (const b of buildings) {
-  if (!inFrance(b)) continue;
-  const [x, y] = project(b.lon, b.lat);
-  const k = b.first ? centuryOf(b.first) : 0;
-  (marks[k] ??= []).push(`M${x - 0.9},${y}h1.8M${x},${y - 0.9}v1.8`);
-}
-const types = {};
-for (const b of all) types[b.type] = (types[b.type] || 0) + 1;
-const typeRows = Object.entries(types).sort((a, b) => b[1] - a[1]);
-const photos = buildings.reduce((a, b) => a + (b.photos?.with_image || 0), 0);
-const objects = buildings.reduce((a, b) => a + (b.objects?.count || 0), 0);
-const mostPhotographed = [...buildings].sort((a, b) => (b.photos?.count || 0) - (a.photos?.count || 0)).slice(0, 10);
-const earliest = buildings.filter((b) => b.first && b.campaigns.find((c) => c.from === b.first).precision !== "century").slice(0, 8);
+import { load, href, fmt, CENTURIES, centuryOf, countries, centuryShares, thumb, credit, fame } from "../lib/data.js";
+import { curated, shortName, dim, num } from "../lib/dossier.js";
+const { buildings, meta } = load();
+const C = countries();
+const nCountries = C.length;
+const dated = buildings.filter((b) => b.first).length;
+const withPhoto = buildings.filter((b) => b.image).length;
+const centTotals = Object.fromEntries(CENTURIES.map((c) => [c.c, buildings.filter((b) => b.first && centuryOf(b.first) === c.c).length]));
+const maxCent = Math.max(...Object.values(centTotals));
+const featured = C.slice(0, 8);
+const rest = C.slice(8);
+const dossiers = curated().filter((b) => b.image).sort((a, b) => (dim(b, "vault_height_m") || 0) - (dim(a, "vault_height_m") || 0)).slice(0, 8);
+const outside = C.filter((c) => c.name !== "France").map((c) => c.top[0]).filter((b) => b?.image).slice(0, 4);
+const reg = (s) => buildings.filter((b) => b.register?.short === s).length;
+const sources = [
+  { name: "Mérimée", who: "Ministère de la Culture, France", n: buildings.filter((b) => b.country === "France").length, lic: "Licence Ouverte 2.0", what: "Every protected religious building with a Gothic-era campaign, its dates, protection history and register text." },
+  { name: "Wikidata", who: "Wikimedia community", n: buildings.filter((b) => b.id.startsWith("Q")).length, lic: "CC0", what: "Buildings recorded in a Gothic style across Europe, with start dates, designations, names and links." },
+  { name: "Inventaris Onroerend Erfgoed", who: "Flanders Heritage Agency", n: reg("Inventaris"), lic: "Modellicentie Gratis Hergebruik", what: "Flemish churches and chapels styled gotiek, with their datings and protection." },
+  { name: "Rejestr zabytków", who: "Narodowy Instytut Dziedzictwa, Poland", n: reg("NID register"), lic: "CC BY 4.0", what: "Polish churches recorded as gotycki, with their dating and register entry." },
+  { name: "National Heritage List", who: "Historic England", n: reg("NHLE"), lic: "Open Government Licence", what: "Grade and listing date for English churches and cathedrals." },
+];
+const credits = [...featured.map((c) => c.cover), ...dossiers, ...outside].filter(Boolean).map(credit);
 ---
-<Base description={`An open atlas of ${fmt(meta.count)} Gothic churches, abbeys and cathedrals in France and across Europe, compiled from public heritage records and Wikidata with sources shown for every value.`}>
-  <div class="stack" style="--gap:4rem">
-    <section class="hero">
-      <div class="stack" style="--gap:1.2rem">
-        <p class="eyebrow">France, {meta.rule.era_start}–{meta.rule.era_end}</p>
-        <h1>{fmt(buildings.length)} buildings of Gothic France, from the public record</h1>
-        <p class="lede">Around 1140 the monks of Saint-Denis rebuilt their choir with pointed arches, ribbed vaults and walls of glass. Within four centuries the idea had reached almost every parish in France. This atlas maps what survives of it, using the state's own heritage registers, and follows the style across Europe: <a href="/atlas/">{fmt(abroad)} more buildings in {nCountries} other countries</a>, for now from Wikidata.</p>
-        <p class="doors">
-          <a class="door" href="/atlas/">Open the atlas</a>
-          <a class="door" href="/buildings/">Browse the buildings</a>
-          <a class="door" href="/data/">Download the data</a>
-        </p>
-        <form action="/buildings/" method="get" class="search">
-          <label class="eyebrow" for="q">Find a building</label>
-          <div><input id="q" name="q" type="search" placeholder="Town or name, e.g. Chartres" /><button type="submit">Search</button></div>
+<Base description={`An open atlas of ${fmt(meta.count)} Gothic churches, abbeys and cathedrals in ${nCountries} European countries, compiled from national heritage registers and Wikidata, with a source on every value.`} wide credits={credits}>
+  <section class="hero night" aria-label="Introduction">
+    <div class="hero-map" aria-hidden="true">
+      <canvas id="europe"></canvas>
+    </div>
+    <div class="wrap hero-inner">
+      <div class="hero-text stack" data-enter>
+        <p class="eyebrow">Open atlas · {meta.rule.era_start}–{meta.rule.era_end} · {nCountries} countries</p>
+        <h1>Gothic Europe, <em>building by building</em></h1>
+        <p class="lede">{fmt(meta.count)} churches, abbeys and cathedrals from Portugal to Poland, mapped from national heritage registers and Wikidata. Each one has its dates, its protection and its sources.</p>
+        <form action="/buildings/" method="get" class="searchbar" role="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <label class="visually-hidden" for="q">Find a building</label>
+          <input id="q" name="q" type="search" placeholder="Town or building, e.g. Chartres, Kraków, Bruges" />
+          <button class="btn" type="submit">Search</button>
         </form>
+        <p class="hero-actions"><a class="btn ghost" href="/atlas/">Open the atlas</a><a class="btn ghost" href="/countries/">Browse {nCountries} countries</a></p>
       </div>
-      <figure class="plate">
-        <svg viewBox={MAP_BOX} role="img" aria-label="Map of France with one mark per Gothic-era building, coloured by century">
-          <path d={francePath()} fill="none" stroke="var(--ink)" stroke-width="0.7" />
-          <path d={(marks[0] || []).join("")} stroke="var(--undated)" stroke-width="0.5" fill="none" />
-          {CENTURIES.map((c) => <path d={(marks[c.c] || []).join("")} stroke={c.color} stroke-width="0.6" fill="none" />)}
-        </svg>
-        <figcaption>
-          <span class="legend">{CENTURIES.map((c) => <span><i style={`background:${c.color}`}></i>{c.label}</span>)}</span>
-          One mark per building, coloured by the century of its first Gothic-era campaign.
-        </figcaption>
-      </figure>
-    </section>
+      <div class="hero-readout" aria-live="off">
+        <p class="eyebrow">Built by</p>
+        <p class="year" id="year">1600</p>
+        <p class="mono" id="count">{fmt(meta.count)} buildings</p>
+        <p class="legend">{CENTURIES.map((c) => <span><i style={`background:${c.color}`}></i>{c.label}</span>)}</p>
+      </div>
+    </div>
+  </section>
 
-    <section class="numbers" aria-label="The atlas in numbers">
-      <div><b>{fmt(buildings.length)}</b><span>protected religious buildings in France with Gothic-era work</span></div>
-      <div><b>{fmt(abroad)}</b><span>Gothic religious buildings in {nCountries} other countries, from Wikidata</span></div>
-      <div><b>{fmt(photos)}</b><span>digitised archive photographs and drawings linked to them</span></div>
-      <div><b>{fmt(objects)}</b><span>protected objects inside: glass, sculpture, furniture</span></div>
-    </section>
+  <section class="section-tight wrap" aria-label="The atlas in numbers">
+    <div class="stats" style="--n:5">
+      <div><b>{fmt(meta.count)}</b><span>Gothic churches, abbeys and cathedrals</span></div>
+      <div><b>{nCountries}</b><span>countries, from Portugal to Cyprus</span></div>
+      <div><b>{fmt(dated)}</b><span>with a building campaign dated {meta.rule.era_start}–{meta.rule.era_end}</span></div>
+      <div><b>{fmt(withPhoto)}</b><span>with an openly licensed photograph</span></div>
+      <div><b>5</b><span>open registers joined, every value with its source</span></div>
+    </div>
+  </section>
 
-    <section class="cols">
+  <section class="section wrap" aria-labelledby="h-countries">
+    <div class="section-head">
       <div class="stack">
-        <h2>What is in the atlas</h2>
-        <table class="data">
-          <thead><tr><th>Type</th><th class="num">Buildings</th></tr></thead>
-          <tbody>{typeRows.map(([t, n]) => <tr><td>{TYPE_PLURAL[t] ? TYPE_PLURAL[t][0].toUpperCase() + TYPE_PLURAL[t].slice(1) : t}</td><td class="num">{fmt(n)}</td></tr>)}</tbody>
-        </table>
-        <p class="caption">In France a building is included when Mérimée dates one of its campaigns between {meta.rule.era_start} and {meta.rule.era_end}, or when Wikidata records a Gothic style; elsewhere when Wikidata records a Gothic style. <a href="/about/">How the list is made</a>.</p>
+        <p class="eyebrow">Countries</p>
+        <h2 id="h-countries">Gothic in {nCountries} countries</h2>
+        <p>France leads because its register is open and detailed. Poland and Flanders now add their own registers; everywhere else the atlas reads Wikidata, and grows as each country's open data does.</p>
       </div>
-      <div class="stack">
-        <h2>Earliest closely dated campaigns</h2>
-        <table class="data">
-          <thead><tr><th>Building</th><th>Dated</th></tr></thead>
-          <tbody>{earliest.map((b) => <tr><td><a href={href(b)}>{b.name}</a>, {b.commune}</td><td>{b.first_label}</td></tr>)}</tbody>
-        </table>
-        <h2 style="margin-top:1.2rem">Most photographed</h2>
-        <table class="data">
-          <thead><tr><th>Building</th><th class="num">Archive records</th></tr></thead>
-          <tbody>{mostPhotographed.map((b) => <tr><td><a href={href(b)}>{b.name}</a>, {b.commune}</td><td class="num">{fmt(b.photos?.count)}</td></tr>)}</tbody>
-        </table>
-      </div>
-    </section>
+      <a href="/countries/">All countries →</a>
+    </div>
+    <div class="grid" style="--cols:4">
+      {featured.map((c) => (
+        <a class="card" href={`/countries/${c.slug}/`}>
+          <div class="ph">{c.cover ? <img src={thumb(c.cover.image, 500)} alt={`${c.cover.name}, ${c.cover.commune}`} loading="lazy" width="500" height="375" /> : null}</div>
+          <div class="body">
+            <h3>{c.name}</h3>
+            <p class="meta"><span class="mono">{fmt(c.count)}</span> buildings · {c.source}</p>
+            <div class="cbar" role="img" aria-label={centuryShares(c.cent, c.dated).map((s) => `${s.label} ${Math.round(s.pct)}%`).join(", ")}>
+              {centuryShares(c.cent, c.dated).map((s) => <span style={`width:${s.pct}%;background:${s.color}`}></span>)}
+            </div>
+          </div>
+        </a>
+      ))}
+    </div>
+    <div class="chips more-countries">
+      {rest.map((c) => <a class="chip" href={`/countries/${c.slug}/`}>{c.name} <span class="mono muted">{fmt(c.count)}</span></a>)}
+    </div>
+  </section>
 
-    <section class="stack">
-      <h2>In preparation</h2>
-      <p>This is the first layer: the full register, mapped and linked. Next come hand-checked dossiers for thirty great cathedrals with dimensions and building phases, a glossary of Gothic elements illustrated from Viollet-le-Duc, an archive of open-licensed engravings and plans, and 3D silhouettes from the national LiDAR survey.</p>
-    </section>
-  </div>
+  <section class="section night" aria-labelledby="h-when">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="stack">
+          <p class="eyebrow">Chronology</p>
+          <h2 id="h-when">Four centuries of building</h2>
+          <p>{fmt(dated)} buildings carry a Gothic-era date. The thirteenth century is the great age of cathedrals; the fifteenth rebuilt the parish churches of half a continent.</p>
+        </div>
+        <a href="/atlas/">Watch it spread on the map →</a>
+      </div>
+      <div class="when">
+        <div class="cols" role="img" aria-label={CENTURIES.map((c) => `${c.label}: ${centTotals[c.c]}`).join(", ")}>
+          {CENTURIES.map((c) => (
+            <div class="col">
+              <span class="n mono">{fmt(centTotals[c.c])}</span>
+              <span class="bar" style={`height:${(centTotals[c.c] / maxCent) * 100}%;background:${c.color}`}></span>
+              <span class="lab">{c.label}</span>
+            </div>
+          ))}
+        </div>
+        <div class="rows">
+          {C.filter((c) => c.dated >= 25).slice(0, 10).map((c) => (
+            <a class="row" href={`/countries/${c.slug}/`}>
+              <span class="nm">{c.name}</span>
+              <span class="cbar">{centuryShares(c.cent, c.dated).map((s) => <span style={`width:${s.pct}%;background:${s.color}`}></span>)}</span>
+              <span class="mono muted">{fmt(c.dated)}</span>
+            </a>
+          ))}
+          <p class="legend">{CENTURIES.map((c) => <span><i style={`background:${c.color}`}></i>{c.label}</span>)}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" aria-labelledby="h-dossiers">
+    <div class="section-head">
+      <div class="stack">
+        <p class="eyebrow">Studies</p>
+        <h2 id="h-dossiers">Thirty cathedrals, measured and dated</h2>
+        <p>For the greatest buildings the registers say little. The atlas adds a dossier for each: dimensions, building phases, fires and collapses, every figure with its source, and a laser-survey silhouette where one exists.</p>
+      </div>
+      <a href="/studies/">All studies →</a>
+    </div>
+    <div class="grid" style="--cols:4">
+      {dossiers.map((b) => (
+        <a class="card" href={href(b)}>
+          <div class="ph tall"><img src={thumb(b.image, 500)} alt={`${shortName(b)}`} loading="lazy" width="500" height="625" /></div>
+          <div class="body">
+            <h3>{shortName(b)}</h3>
+            <p class="meta">{b.commune}{dim(b, "vault_height_m") ? <> · vault <span class="mono">{num(dim(b, "vault_height_m"))} m</span></> : null}</p>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section class="section tint" aria-labelledby="h-ways">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="stack">
+          <p class="eyebrow">Ways in</p>
+          <h2 id="h-ways">Map it, search it, take it with you</h2>
+        </div>
+      </div>
+      <div class="grid ways" style="--cols:4">
+        <a class="card way" href="/atlas/"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg></span><h3>Atlas</h3><p class="meta">Every building on one map of Europe. Move the year from 1140 to 1600 and watch Gothic spread.</p></a>
+        <a class="card way" href="/buildings/"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><h3>Buildings</h3><p class="meta">Search {fmt(meta.count)} pages by town, country, type and century. Each shows its dates and sources.</p></a>
+        <a class="card way" href="/studies/heights/"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10M9 20V6M14 20V3M19 20v-8"/></svg></span><h3>Studies</h3><p class="meta">Vault heights ranked, the race to Beauvais, and building phases of thirty cathedrals on one timeline.</p></a>
+        <a class="card way" href="/data/"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg></span><h3>Data</h3><p class="meta">The whole dataset as CSV and JSON under the Open Database License, with a field guide.</p></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" aria-labelledby="h-sources">
+    <div class="section-head">
+      <div class="stack">
+        <p class="eyebrow">Sources</p>
+        <h2 id="h-sources">Built from open registers</h2>
+        <p>Nothing here is copied from a guidebook. Every value carries a badge naming the register it came from, and every page says how to correct it at the source.</p>
+      </div>
+      <a href="/about/">Method and limits →</a>
+    </div>
+    <div class="sources">
+      {sources.map((s) => (
+        <div class="source">
+          <b class="mono">{fmt(s.n)}</b>
+          <div><h3>{s.name}</h3><p class="meta">{s.who} · {s.lic}</p><p>{s.what}</p></div>
+        </div>
+      ))}
+    </div>
+  </section>
 </Base>
 
 <style>
-  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; align-items: center; }
-  .lede { font-size: 1.2rem; }
-  .doors { display: flex; flex-wrap: wrap; gap: 10px; max-width: none; }
-  .door { font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none; color: var(--ink); border: 1px solid var(--ink); padding: 10px 14px; }
-  .door:first-child, .door:hover { background: var(--ink); color: var(--paper); }
-  .search { display: grid; gap: 6px; max-width: 460px; }
-  .search div { display: flex; }
-  .search input { flex: 1; min-width: 0; border-right: 0; }
-  .plate svg { display: block; width: 100%; height: auto; }
-  .plate .legend { margin-bottom: 4px; }
-  .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
-  .numbers div { padding: 18px 18px 18px 0; display: grid; gap: 4px; align-content: start; }
-  .numbers b { font-family: var(--display); font-weight: 500; font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
-  .numbers span { font-size: 0.9rem; color: var(--ink-2); max-width: 24ch; }
-  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: start; }
-  @media (max-width: 860px) { .hero, .cols { grid-template-columns: minmax(0, 1fr); } }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hero { position: relative; overflow: hidden; min-height: min(calc(100svh - 64px), 880px); display: grid; isolation: isolate; }
+  .hero-map { position: absolute; inset: 0 0 0 28%; z-index: -1; }
+  .hero-map::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--night) 0%, rgb(14 16 20 / 0.6) 22%, transparent 48%); z-index: 1; pointer-events: none; }
+  #europe { width: 100%; height: 100%; display: block; }
+  .hero-inner { display: grid; grid-template-columns: minmax(0, 620px) 1fr; align-items: center; gap: 40px; padding-block: 72px; }
+  .hero-text { --gap: 22px; }
+  .hero h1 { font-size: clamp(3rem, 6.4vw, 6rem); }
+  .hero h1 em { color: #9fb2ff; }
+  .hero .lede { color: var(--night-ink-2); max-width: 52ch; }
+  .hero .searchbar { background: #fff; border-color: transparent; }
+  .hero .searchbar input { color: #15161a; }
+  .hero .searchbar svg { color: #6b6e78; }
+  .hero .searchbar .btn { background: #15161a; color: #fff; border-color: #15161a; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .hero-readout { justify-self: end; align-self: end; text-align: right; display: grid; gap: 4px; background: rgb(14 16 20 / 0.55); backdrop-filter: blur(8px); border: 1px solid var(--night-line); border-radius: var(--r); padding: 14px 18px; }
+  .hero-readout .year { font-family: var(--display); font-size: 3.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .hero-readout .legend { justify-content: flex-end; color: var(--night-ink-2); max-width: 260px; margin-top: 6px; }
+  @media (max-width: 960px) {
+    .hero { min-height: 0; }
+    .hero-map { position: relative; inset: auto; height: 340px; order: 2; }
+    .hero-map::before { background: linear-gradient(180deg, var(--night) 0%, transparent 30%); }
+    .hero-inner { grid-template-columns: minmax(0, 1fr); padding-block: 48px 8px; order: 1; }
+    .hero-readout { justify-self: start; text-align: left; }
+    .hero-readout .legend { justify-content: flex-start; }
+  }
+  .section-tight { padding-block: 40px 0; }
+  .more-countries { margin-top: 24px; }
+  .card .ph.tall { aspect-ratio: 4 / 5; }
+
+  .when { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 56px; align-items: end; }
+  .cols { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; height: 340px; align-items: end; }
+  .col { display: grid; grid-template-rows: auto 1fr auto; height: 100%; gap: 8px; text-align: center; }
+  .col .bar { align-self: end; border-radius: 8px 8px 2px 2px; min-height: 4px; }
+  .col .n { color: var(--night-ink); }
+  .col .lab { font-family: var(--mono); font-size: 0.78rem; color: var(--night-ink-2); }
+  .rows { display: grid; gap: 4px; }
+  .row { display: grid; grid-template-columns: 140px 1fr 56px; gap: 14px; align-items: center; padding: 8px 10px; border-radius: var(--r-sm); text-decoration: none; transition: background .15s; }
+  .row:hover { background: rgb(255 255 255 / 0.06); }
+  .row .nm { font-weight: 500; }
+  .row .mono { text-align: right; }
+  .rows .legend { margin-top: 10px; padding-left: 10px; color: var(--night-ink-2); }
+  @media (max-width: 860px) { .when { grid-template-columns: 1fr; } .cols { height: 240px; } .row { grid-template-columns: 110px 1fr 48px; } }
+
+  .way { padding: 24px; gap: 10px; display: grid; align-content: start; }
+  .way .ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+  .way .ico svg { width: 22px; height: 22px; }
+
+  .sources { display: grid; border-top: 1px solid var(--ink); }
+  .source { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .source b { font-family: var(--display); font-weight: 400; font-size: 2.6rem; line-height: 1; letter-spacing: -0.02em; }
+  .source h3 { font-size: 1.5rem; }
+  .source .meta { color: var(--ink-2); font-size: 0.9rem; margin: 2px 0 6px; }
+  @media (max-width: 600px) { .source { grid-template-columns: 1fr; gap: 6px; } }
 </style>
+
+<script>
+  // Hero map: every located building as a point of light, appearing in the year of its first Gothic-era date.
+  const canvas = document.getElementById("europe") as HTMLCanvasElement;
+  const ctx = canvas.getContext("2d")!;
+  const COLORS: [number, string][] = [[1201, "#7f9bff"], [1301, "#b592f0"], [1401, "#f0718f"], [1501, "#e9a25a"], [9999, "#93c079"]];
+  const color = (y: number) => COLORS.find(([lim]) => y < lim)![1];
+  const LON0 = -11, LON1 = 33, LAT0 = 34.5, LAT1 = 60.5, K = Math.cos((48 * Math.PI) / 180);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W = 0, H = 0, s = 1, ox = 0, oy = 0, dpr = 1;
+  const proj = (lon: number, lat: number) => [ox + (lon - LON0) * K * s, oy + (LAT1 - lat) * s];
+  function size() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    const r = canvas.getBoundingClientRect();
+    W = r.width; H = r.height;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const mw = (LON1 - LON0) * K, mh = LAT1 - LAT0;
+    s = Math.max(W / mw, H / mh) * 1.02;
+    ox = (W - mw * s) / 2 + (W > 700 ? W * 0.06 : 0); oy = (H - mh * s) / 2;
+  }
+  let land: any = null, pts: Int32Array | null = null, order: number[] = [];
+  function drawLand() {
+    ctx.fillStyle = "#0e1014"; ctx.fillRect(0, 0, W, H);
+    if (!land) return;
+    ctx.beginPath();
+    for (const f of land.features) {
+      const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+      for (const p of polys) {
+        const ring = p[0];
+        ring.forEach(([lo, la]: number[], i: number) => { const [x, y] = proj(lo, la); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.closePath();
+      }
+    }
+    ctx.fillStyle = "#161a21"; ctx.fill();
+    ctx.strokeStyle = "#2a2f39"; ctx.lineWidth = 0.7; ctx.stroke();
+  }
+  function dot(i: number) {
+    const lon = pts![i * 3] / 100, lat = pts![i * 3 + 1] / 100, y = pts![i * 3 + 2];
+    const [x, yy] = proj(lon, lat);
+    ctx.fillStyle = y ? color(y) : "rgba(160,160,150,0.55)";
+    ctx.fillRect(x - 0.9, yy - 0.9, 1.8, 1.8);
+  }
+  function drawUpTo(year: number) {
+    drawLand();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.85;
+    let n = 0;
+    for (const i of order) {
+      const y = pts![i * 3 + 2];
+      if (y && y <= year) { dot(i); n++; }
+      else if (!y && year >= 1600) { dot(i); n++; }
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    return n;
+  }
+  const yearEl = document.getElementById("year")!, countEl = document.getElementById("count")!;
+  function show(year: number) {
+    const n = drawUpTo(year);
+    yearEl.textContent = String(year);
+    countEl.textContent = `${n.toLocaleString("en-GB")} buildings`;
+  }
+  Promise.all([fetch("/data/points.json").then((r) => r.json()), fetch("/data/europe-countries.geojson").then((r) => r.json())]).then(([p, g]) => {
+    pts = Int32Array.from(p); land = g;
+    order = [...Array(pts.length / 3).keys()].sort((a, b) => (pts![a * 3 + 2] || 9999) - (pts![b * 3 + 2] || 9999));
+    size();
+    if (reduce) { show(1600); return; }
+    const t0 = performance.now(), D = 5200;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / D);
+      const e = 1 - Math.pow(1 - k, 2);
+      show(Math.round(1140 + e * 460));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  let rt: number | undefined;
+  addEventListener("resize", () => { clearTimeout(rt); rt = window.setTimeout(() => { if (pts) { size(); show(+yearEl.textContent!); } }, 120); });
+</script>

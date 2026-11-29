@@ -44,14 +44,15 @@ for (const r of regionRows) {
 }
 ---
 <Base title="Atlas" description={`Map of ${fmt(meta.count)} Gothic churches, abbeys and cathedrals in France and the rest of Europe, by the date of their first Gothic building campaign.`} wide>
-  <div class="wrap stack" style="--gap:1.2rem">
+  <div class="wrap page-head atlas-head" data-enter>
     <p class="eyebrow">Atlas</p>
-    <h1>Where Gothic was built, and when</h1>
-    <p>Each dot is a religious building with Gothic work. In France these are protected buildings with a campaign dated between {meta.rule.era_start} and {meta.rule.era_end} in the Mérimée register; elsewhere, for now, buildings that Wikidata records as Gothic, dated by the start of construction where Wikidata gives one. Move the year to watch them appear. Colour is the century of the first Gothic-era date. Dates are often no finer than a century, so read the map as a pattern, not as a chronicle.</p>
+    <h1>Where Gothic was built, <em>and when</em></h1>
+    <p class="lede">Each dot is a religious building with Gothic work. In France these are protected buildings with a campaign dated between {meta.rule.era_start} and {meta.rule.era_end} in the Mérimée register; elsewhere, for now, buildings that Wikidata records as Gothic, dated by the start of construction where Wikidata gives one. Move the year to watch them appear. Colour is the century of the first Gothic-era date. Dates are often no finer than a century, so read the map as a pattern, not as a chronicle.</p>
   </div>
 
-  <section class="atlas wrap" aria-label="Map">
-    <div class="map-plate plate">
+  <section class="atlas-band night" aria-label="Map">
+  <div class="atlas wrap">
+    <div class="map-plate">
       <div id="map" role="application" aria-label="Map of Gothic buildings in Europe"></div>
     </div>
     <aside class="panel stack" style="--gap:1.1rem">
@@ -79,13 +80,14 @@ for (const r of regionRows) {
           <option value="1">Gothic style recorded on Wikidata</option>
         </select>
       </div>
-      <div id="card" class="card" aria-live="polite">
+      <div id="card" class="pick" aria-live="polite">
         <p class="muted">Select a dot to see the building.</p>
       </div>
     </aside>
+  </div>
   </section>
 
-  <div class="wrap stack" style="--gap:2.5rem;margin-top:3rem">
+  <div class="wrap stack" style="--gap:4rem;margin-block:5rem 0">
     <section class="stack">
       <h2>First Gothic campaigns, by quarter-century</h2>
       <p>Only {fmt(bins.reduce((a, b) => a + b.n, 0))} of {fmt(dated.length)} dated buildings have a first campaign dated more finely than a century, and those are counted here. The rest are listed below the chart by century, because spreading them evenly over a hundred years would invent a curve.</p>
@@ -150,11 +152,17 @@ for (const r of regionRows) {
 </Base>
 
 <style>
-  .atlas { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; margin-top: 1.5rem; align-items: start; }
-  .map-plate { padding: 6px; }
-  #map { height: min(78vh, 720px); min-height: 440px; background: var(--paper-2); }
-  .year { font-family: var(--display); font-size: 4rem; line-height: 1; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
-  .card { border-top: 1px solid var(--ink); padding-top: 12px; font-size: 0.95rem; }
+  .atlas-head { border-bottom: 0; margin-bottom: 0; }
+  .atlas-band { padding-block: 32px; }
+  .atlas { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+  .map-plate { border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--night-line); }
+  #map { height: min(80vh, 760px); min-height: 440px; background: #0e1014; }
+  .year { font-family: var(--display); font-size: 4.4rem; line-height: 1; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+  .pick { border-top: 1px solid var(--night-line); padding-top: 14px; font-size: 0.95rem; }
+  .atlas-band select { background-color: var(--night-2); color: var(--night-ink); border-color: var(--night-line); }
+  .atlas-band button { background: var(--night-2); color: var(--night-ink); border-color: var(--night-line); }
+  .atlas-band button:hover { border-color: var(--night-ink); }
+  .atlas-band .legend { color: var(--night-ink-2); }
   @media (max-width: 860px) { .atlas { grid-template-columns: minmax(0, 1fr); } #map { height: 62vh; } }
 </style>
 <style is:global>
@@ -181,7 +189,7 @@ for (const r of regionRows) {
 
   const map = new maplibregl.Map({
     container: "map",
-    style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": css("--paper-2") } }] },
+    style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#0e1014" } }] },
     bounds: [[-10, 36], [26, 58]],
     fitBoundsOptions: { padding: 16 },
     maxBounds: [[-30, 25], [50, 74]],
@@ -192,7 +200,7 @@ for (const r of regionRows) {
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Buildings: Mérimée / Wikidata · Boundaries: IGN ADMIN EXPRESS, Natural Earth" }));
 
   const colorExpr: any = ["case", ["==", ["get", "first"], 0], "rgba(0,0,0,0)",
-    ["step", ["get", "first"], css("--c12"), 1201, css("--c13"), 1301, css("--c14"), 1401, css("--c15"), 1501, css("--c16")]];
+    ["step", ["get", "first"], "#7f9bff", 1201, "#b592f0", 1301, "#f0718f", 1401, "#e9a25a", 1501, "#93c079"]];
 
   function applyFilter() {
     const year = +(($("year") as HTMLInputElement).value);
@@ -211,24 +219,24 @@ for (const r of regionRows) {
 
   map.on("load", () => {
     map.addSource("countries", { type: "geojson", data: "/data/europe-countries.geojson" });
-    map.addLayer({ id: "countries", type: "fill", source: "countries", paint: { "fill-color": css("--paper") } });
-    map.addLayer({ id: "country-line", type: "line", source: "countries", paint: { "line-color": css("--ink-2"), "line-width": 0.6 } });
+    map.addLayer({ id: "countries", type: "fill", source: "countries", paint: { "fill-color": "#171a21" } });
+    map.addLayer({ id: "country-line", type: "line", source: "countries", paint: { "line-color": "#3a404c", "line-width": 0.7 } });
     map.addSource("dept", { type: "geojson", data: "/data/france-departements.geojson" });
-    map.addLayer({ id: "land", type: "fill", source: "dept", paint: { "fill-color": css("--paper") } });
-    map.addLayer({ id: "dept-line", type: "line", source: "dept", paint: { "line-color": css("--rule"), "line-width": 0.6 } });
+    map.addLayer({ id: "land", type: "fill", source: "dept", paint: { "fill-color": "#171a21" } });
+    map.addLayer({ id: "dept-line", type: "line", source: "dept", paint: { "line-color": "#262a33", "line-width": 0.5 } });
     map.addSource("pts", { type: "geojson", data: { type: "FeatureCollection", features } as any });
     map.addLayer({
       id: "pts", type: "circle", source: "pts",
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 1.6, 7, 3.2, 10, 6, 13, 9],
         "circle-color": colorExpr,
-        "circle-opacity": 0.85,
+        "circle-opacity": 0.9,
         "circle-stroke-width": ["case", ["==", ["get", "first"], 0], 1.2, 0],
-        "circle-stroke-color": css("--undated"),
+        "circle-stroke-color": "#77766f",
       },
     });
     map.addLayer({ id: "sel", type: "circle", source: "pts", filter: ["==", ["get", "id"], ""],
-      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 6, 10, 11], "circle-color": "rgba(0,0,0,0)", "circle-stroke-width": 2, "circle-stroke-color": css("--ink") } });
+      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 6, 10, 11], "circle-color": "rgba(0,0,0,0)", "circle-stroke-width": 2, "circle-stroke-color": "#edeae3" } });
     applyFilter();
 
     map.on("mouseenter", "pts", () => (map.getCanvas().style.cursor = "pointer"));

@@ -1,13 +1,15 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { load, fmt } from "../../lib/data.js";
+import { load, fmt, countries } from "../../lib/data.js";
 const { meta } = load();
 ---
 <Base title="Buildings" description={`Search and filter ${fmt(meta.count)} Gothic religious buildings in France and the rest of Europe by country, place, type and century.`}>
   <div class="stack" style="--gap:1.4rem">
-    <p class="eyebrow">Buildings</p>
-    <h1>{fmt(meta.count)} buildings</h1>
-    <p>Every church, chapel, abbey and cathedral in the atlas. Each has its own page with dates, protection history and sources; French buildings also list archive photographs and protected objects.</p>
+    <header class="page-head" style="margin-bottom:0" data-enter>
+      <p class="eyebrow">Buildings</p>
+      <h1>{fmt(meta.count)} buildings, <em>one page each</em></h1>
+      <p class="lede">Every church, chapel, abbey and cathedral in the atlas, in {countries().length} countries. Each page gives dates, protection and sources; French buildings also list archive photographs and protected objects.</p>
+    </header>
 
     <form class="filters" id="filters" onsubmit="return false">
       <input id="q" type="search" placeholder="Name or town, e.g. Amiens" aria-label="Search by name or town" />
@@ -38,7 +40,7 @@ const { meta } = load();
 </Base>
 
 <style>
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; position: sticky; top: 64px; z-index: 5; background: var(--bg); padding-block: 12px; }
   .filters input { flex: 1 1 240px; min-width: 0; }
   .filters select { flex: 0 1 auto; max-width: 100%; }
 </style>

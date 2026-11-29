@@ -76,3 +76,46 @@ export const TYPE_PLURAL = {
   commandery: "commanderies", charterhouse: "charterhouses", monastery: "monasteries", cloister: "cloisters", oratory: "oratories",
   synagogue: "synagogues", mosque: "mosques", "religious building": "other religious buildings",
 };
+
+// ---- Europe-wide helpers (2026 redesign) ----
+export const slug = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Commons serves standard thumbnail widths; the dataset stores 960 px.
+export const thumb = (img, w = 500) => (img?.thumb ? img.thumb.replace(/\/960px-/, `/${w}px-`) : null);
+// One-line credit for a Commons photograph.
+export const credit = (b) => b.image ? { name: b.name, artist: b.image.artist || "unknown author", licence: b.image.licence, page: b.image.page } : null;
+
+// Score used to pick representative buildings for cards: big churches with a photograph and an article first.
+export function fame(b) {
+  return (b.image ? 4 : -20) + (b.dossier ? 6 : 0) + (b.world_heritage ? 4 : 0) + (b.enwiki ? 2 : 0)
+    + ({ cathedral: 4, basilica: 2, "abbey church": 2, abbey: 1, "collegiate church": 1 }[b.type] || 0)
+    + ((b.photos?.count || 0) > 300 ? 2 : 0) + (b.register?.grade === "I" ? 1 : 0);
+}
+
+let countriesCache;
+export function countries() {
+  if (countriesCache) return countriesCache;
+  const { buildings } = load();
+  const by = new Map();
+  for (const b of buildings) {
+    let c = by.get(b.country);
+    if (!c) by.set(b.country, (c = { name: b.country, slug: slug(b.country), list: [], dated: 0, cent: {}, types: {}, regions: {}, registers: {}, images: 0 }));
+    c.list.push(b);
+    if (b.first) { c.dated++; const k = centuryOf(b.first); c.cent[k] = (c.cent[k] || 0) + 1; }
+    c.types[b.type] = (c.types[b.type] || 0) + 1;
+    if (b.region) c.regions[b.region] = (c.regions[b.region] || 0) + 1;
+    const r = b.country === "France" ? "Mérimée" : b.register?.short || "Wikidata";
+    c.registers[r] = (c.registers[r] || 0) + 1;
+    if (b.image) c.images++;
+  }
+  countriesCache = [...by.values()].sort((a, b) => b.list.length - a.list.length);
+  for (const c of countriesCache) {
+    c.count = c.list.length;
+    c.top = [...c.list].sort((a, b) => fame(b) - fame(a) || (a.first ?? 9999) - (b.first ?? 9999));
+    c.cover = c.top.find((b) => b.image);
+    c.source = c.name === "France" ? "Mérimée register" : c.registers["NID register"] ? "NID register + Wikidata" : c.registers["Inventaris"] ? "Flemish inventory + Wikidata" : c.registers["NHLE"] ? "Wikidata + NHLE grades" : "Wikidata";
+  }
+  return countriesCache;
+}
+
+// Shares of each century among dated buildings, as [{c, color, label, pct}].
+export const centuryShares = (cent, total) => CENTURIES.map((c) => ({ ...c, n: cent[c.c] || 0, pct: total ? ((cent[c.c] || 0) / total) * 100 : 0 }));

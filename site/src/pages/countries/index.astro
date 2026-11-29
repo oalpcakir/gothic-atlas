@@ -1,0 +1,43 @@
+---
+import Base from "../../layouts/Base.astro";
+import { load, fmt, countries, centuryShares, thumb, credit, CENTURIES } from "../../lib/data.js";
+const { meta } = load();
+const C = countries();
+const withCover = C.filter((c) => c.count >= 10);
+const small = C.filter((c) => c.count < 10);
+const credits = withCover.map((c) => c.cover).filter(Boolean).map(credit);
+---
+<Base title="Countries" description={`Gothic churches, abbeys and cathedrals in ${C.length} European countries: how many, how old, and which register each count comes from.`} credits={credits}>
+  <header class="page-head" data-enter>
+    <p class="eyebrow">Countries</p>
+    <h1>{C.length} countries, <em>one style</em></h1>
+    <p class="lede">From the Île-de-France, where it began around 1140, Gothic reached Lisbon, Uppsala, Kraków and Famagusta. Each country page counts its buildings, dates them and names the register behind the numbers.</p>
+  </header>
+
+  <div class="grid" style="--cols:3">
+    {withCover.map((c) => (
+      <a class="card" href={`/countries/${c.slug}/`}>
+        <div class="ph">{c.cover ? <img src={thumb(c.cover.image, 500)} alt={`${c.cover.name}, ${c.cover.commune}`} loading="lazy" width="500" height="375" /> : null}</div>
+        <div class="body">
+          <div class="top"><h3>{c.name}</h3><span class="mono big">{fmt(c.count)}</span></div>
+          <p class="meta">{c.source} · {fmt(c.dated)} dated</p>
+          <div class="cbar" role="img" aria-label={centuryShares(c.cent, c.dated).map((s) => `${s.label} ${Math.round(s.pct)}%`).join(", ")}>
+            {centuryShares(c.cent, c.dated).map((s) => <span style={`width:${s.pct}%;background:${s.color}`}></span>)}
+          </div>
+        </div>
+      </a>
+    ))}
+  </div>
+  <p class="legend" style="margin-top:20px">{CENTURIES.map((c) => <span><i style={`background:${c.color}`}></i>{c.label}</span>)}<span>Bars: century of the first Gothic-era date, among dated buildings</span></p>
+
+  <section class="stack" style="--gap:16px;margin-top:64px">
+    <h2>Fewer than ten buildings</h2>
+    <p class="muted">Most of these are a single cathedral or a handful of churches that Wikidata records as Gothic, from the crusader churches of Cyprus to the cathedrals of the Baltic.</p>
+    <div class="chips">{small.map((c) => <a class="chip" href={`/countries/${c.slug}/`}>{c.name} <span class="mono muted">{fmt(c.count)}</span></a>)}</div>
+  </section>
+</Base>
+
+<style>
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .big { font-size: 1.05rem; color: var(--ink-2); }
+</style>

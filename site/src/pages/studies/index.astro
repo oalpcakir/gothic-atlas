@@ -6,15 +6,15 @@ const all = curated().sort((a, b) => (firstYear(a) ?? 9999) - (firstYear(b) ?? 9
 ---
 <Base title="Studies" description="Data studies of thirty French Gothic cathedrals: heights and silhouettes compared, and building phases on one timeline.">
   <div class="stack" style="--gap:3rem">
-    <header class="stack">
+    <header class="page-head" style="margin-bottom:0" data-enter>
       <p class="eyebrow">Studies</p>
-      <h1>Thirty cathedrals, read closely</h1>
-      <p>The public registers say little about the greatest buildings. For thirty cathedrals the atlas adds a dossier compiled by hand: dimensions, building phases, damage and repair, each with its source, and a 3D cut from the national laser survey where one exists.</p>
+      <h1>Thirty cathedrals, <em>read closely</em></h1>
+      <p class="lede">The public registers say little about the greatest buildings. For thirty cathedrals the atlas adds a dossier compiled by hand: dimensions, building phases, damage and repair, each with its source, and a 3D cut from the national laser survey where one exists.</p>
     </header>
 
     <section class="studies">
-      <a class="study" href="/studies/heights/"><span class="eyebrow">Comparison</span><h2>How high, how long</h2><p>Vault heights ranked, the race to Beauvais, and surveyed silhouettes at one scale.</p></a>
-      <a class="study" href="/studies/construction/"><span class="eyebrow">Construction</span><h2>Built over centuries</h2><p>Every building phase on one timeline, with the fires and collapses that interrupted them.</p></a>
+      <a class="card study" href="/studies/heights/"><span class="eyebrow">Comparison</span><h2>How high, how long</h2><p>Vault heights ranked, the race to Beauvais, and surveyed silhouettes at one scale.</p></a>
+      <a class="card study" href="/studies/construction/"><span class="eyebrow">Construction</span><h2>Built over centuries</h2><p>Every building phase on one timeline, with the fires and collapses that interrupted them.</p></a>
     </section>
 
     <section class="stack">
@@ -32,7 +32,7 @@ const all = curated().sort((a, b) => (firstYear(a) ?? 9999) - (firstYear(b) ?? 9
 
 <style>
   .studies { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
-  .study { display: grid; gap: 8px; border: 1px solid var(--ink); padding: 20px; text-decoration: none; color: var(--ink); align-content: start; }
-  .study:hover { background: var(--ink); color: var(--paper); }
-  .study:hover .eyebrow { color: var(--paper); }
+  .study { display: grid; gap: 10px; padding: 28px; align-content: start; }
+  .study h2 { font-size: 2.2rem; }
+  .study p { color: var(--ink-2); }
 </style>

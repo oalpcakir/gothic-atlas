@@ -1,0 +1,133 @@
+---
+import Base from "../../layouts/Base.astro";
+import { load, href, fmt, countries, centuryShares, thumb, credit, CENTURIES, TYPE_PLURAL } from "../../lib/data.js";
+import { countryMap } from "../../lib/geo.js";
+
+export function getStaticPaths() {
+  return countries().map((c) => ({ params: { slug: c.slug }, props: { c } }));
+}
+const { c } = Astro.props;
+const { meta } = load();
+const shares = centuryShares(c.cent, c.dated);
+const peak = [...shares].sort((a, b) => b.n - a.n)[0];
+const map = countryMap(c.name, c.list, { width: 640 });
+const cathedrals = c.list.filter((b) => b.type === "cathedral").length;
+const protectedN = c.list.filter((b) => b.protected_since || b.designations?.length || b.protection?.length).length;
+const showcase = c.top.filter((b) => b.image).slice(0, 12);
+const regions = Object.entries(c.regions).sort((a, b) => b[1] - a[1]).slice(0, 12);
+const types = Object.entries(c.types).sort((a, b) => b[1] - a[1]);
+const earliest = c.list.filter((b) => b.first && b.campaigns.find((k) => k.from === b.first)?.precision !== "century").sort((a, b) => a.first - b.first).slice(0, 6);
+const plural = (t, n) => (n === 1 ? t : TYPE_PLURAL[t] || t);
+const regs = Object.entries(c.registers).sort((a, b) => b[1] - a[1]);
+const REG_TEXT = {
+  "Mérimée": "the Mérimée register of the French Ministry of Culture, which dates each building campaign",
+  "NID register": "the register of the Narodowy Instytut Dziedzictwa, which records style and dating",
+  "Inventaris": "the Flemish Inventaris Onroerend Erfgoed, which records style, type and dating",
+  "NHLE": "Wikidata, with grades from the National Heritage List for England",
+  "Wikidata": "Wikidata, which records the Gothic style and often the start of construction",
+};
+const credits = [c.cover, ...showcase].filter(Boolean).map(credit);
+const title = `Gothic in ${c.name}`;
+---
+<Base title={title} description={`${fmt(c.count)} Gothic churches, abbeys and cathedrals in ${c.name}: map, dates by century, regions and the buildings with their sources.`} wide credits={credits}>
+  <section class="chero night">
+    {c.cover ? <img class="bg" src={c.cover.image.thumb} alt="" width="1280" height="853" /> : null}
+    <div class="wrap stack" data-enter>
+      <p class="eyebrow"><a href="/countries/">Countries</a> / {c.name}</p>
+      <h1>{fmt(c.count)} Gothic {c.count === 1 ? "building" : "buildings"} in {c.name}</h1>
+      <p class="lede">{c.dated ? <>{fmt(c.dated)} of them dated; most first built in Gothic in the {peak.label.replace(" c.", " century")}.</> : <>None of them dated yet in the open data.</>} Counted from {REG_TEXT[regs[0][0]]}.</p>
+      <p class="acts"><a class="btn" href={`/buildings/?country=${encodeURIComponent(c.name)}`}>List all {fmt(c.count)} buildings</a><a class="btn ghost" href={`/atlas/?country=${encodeURIComponent(c.name)}`}>See them on the atlas</a></p>
+    </div>
+  </section>
+
+  <section class="wrap section-tight">
+    <div class="stats" style="--n:4">
+      <div><b>{fmt(c.count)}</b><span>Gothic religious buildings</span></div>
+      <div><b>{fmt(c.dated)}</b><span>with a Gothic-era date</span></div>
+      <div><b>{fmt(cathedrals)}</b><span>{cathedrals === 1 ? "cathedral" : "cathedrals"}</span></div>
+      <div><b>{fmt(protectedN)}</b><span>with a recorded heritage protection</span></div>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <div class="split">
+      <div class="stack" style="--gap:18px">
+        <p class="eyebrow">Where and when</p>
+        <h2>Map and chronology</h2>
+        <p class="muted">One mark per building, coloured by the century of its first Gothic-era date; grey marks are undated.</p>
+        {c.dated ? (
+          <div class="stack" style="--gap:10px">
+            {shares.map((s) => (
+              <div class="crow"><span class="mono">{s.label}</span><span class="track"><span style={`width:${s.pct}%;background:${s.color}`}></span></span><span class="mono muted">{fmt(s.n)}</span></div>
+            ))}
+          </div>
+        ) : null}
+        {types.length ? <div class="chips">{types.map(([t, n]) => <span class="chip"><span class="mono">{fmt(n)}</span> {plural(t, n)}</span>)}</div> : null}
+      </div>
+      <figure class="plate mapbox">{map ? <Fragment set:html={map} /> : <p class="muted">No building here has coordinates yet.</p>}</figure>
+    </div>
+  </section>
+
+  {showcase.length ? (
+    <section class="wrap section" style="padding-top:0">
+      <div class="section-head">
+        <div class="stack"><p class="eyebrow">Buildings</p><h2>Cathedrals, abbeys and churches</h2></div>
+        <a href={`/buildings/?country=${encodeURIComponent(c.name)}`}>All {fmt(c.count)} →</a>
+      </div>
+      <div class="grid" style="--cols:4">
+        {showcase.map((b) => (
+          <a class="card" href={href(b)}>
+            <div class="ph"><img src={thumb(b.image, 500)} alt={`${b.name}, ${b.commune}`} loading="lazy" width="500" height="375" /></div>
+            <div class="body"><h3 class="bname">{b.name_en && b.country !== "France" ? b.name_en : b.name}</h3><p class="meta">{b.commune}{b.first_label ? ` · ${b.first_label}` : ""}</p></div>
+          </a>
+        ))}
+      </div>
+    </section>
+  ) : null}
+
+  <section class="wrap section" style="padding-top:0">
+    <div class="cols3">
+      {regions.length > 1 ? (
+        <div class="stack">
+          <h2 class="h3">By region</h2>
+          <table class="data"><tbody>{regions.map(([r, n]) => <tr><td>{r}</td><td class="num">{fmt(n)}</td></tr>)}</tbody></table>
+        </div>
+      ) : null}
+      {earliest.length ? (
+        <div class="stack">
+          <h2 class="h3">Earliest closely dated</h2>
+          <table class="data"><tbody>{earliest.map((b) => <tr><td><a href={href(b)}>{b.name}</a><br /><span class="muted">{b.commune}</span></td><td class="num">{b.first}</td></tr>)}</tbody></table>
+        </div>
+      ) : null}
+      <div class="stack">
+        <h2 class="h3">Where the data comes from</h2>
+        <table class="data"><tbody>{regs.map(([r, n]) => <tr><td>{r === "Mérimée" ? "Mérimée register" : r === "NID register" ? "NID register (Poland)" : r === "Inventaris" ? "Inventaris (Flanders)" : r === "NHLE" ? "Wikidata + NHLE grade" : "Wikidata only"}</td><td class="num">{fmt(n)}</td></tr>)}</tbody></table>
+        <p class="muted small">{c.name === "France" ? "France is read from its national register, so nearly every protected church with Gothic work is here." : regs[0][0] === "Wikidata" ? `Only buildings Wikidata records as Gothic are counted. ${c.name}'s own register is not yet joined, so the true number is far higher.` : "The national register adds buildings Wikidata does not know, and dates them."} <a href="/about/">How the list is made</a>.</p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .chero { position: relative; overflow: hidden; isolation: isolate; padding-block: clamp(96px, 14vw, 180px) 56px; }
+  .chero .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; opacity: 0.5; }
+  .chero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(14 16 20 / 0.25) 0%, rgb(14 16 20 / 0.92) 100%); }
+  .chero .stack { --gap: 18px; }
+  .chero h1 { max-width: 16ch; }
+  .chero .lede { color: #d6d4cd; }
+  .chero .eyebrow a { color: inherit; }
+  .acts { display: flex; flex-wrap: wrap; gap: 10px; }
+  .section-tight { padding-top: 40px; }
+  .split { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 56px; align-items: start; }
+  .mapbox { display: grid; place-items: center; padding: 16px; background: var(--surface-2); }
+  .mapbox :global(svg) { width: 100%; height: auto; max-height: 620px; }
+  .crow { display: grid; grid-template-columns: 64px 1fr 56px; gap: 12px; align-items: center; font-size: 0.9rem; }
+  .crow .track { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .crow .track span { display: block; height: 100%; border-radius: 999px; }
+  .crow .muted { text-align: right; }
+  .bname { font-size: 1.3rem; }
+  .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; align-items: start; }
+  .h3 { font-size: 1.7rem; }
+  .small { font-size: 0.88rem; }
+  @media (max-width: 960px) { .split, .cols3 { grid-template-columns: minmax(0, 1fr); } }
+</style>

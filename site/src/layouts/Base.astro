@@ -1,18 +1,20 @@
 ---
-import "@fontsource-variable/bodoni-moda";
-import "@fontsource/spectral/400.css";
-import "@fontsource/spectral/400-italic.css";
-import "@fontsource/spectral/600.css";
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource/instrument-serif/400-italic.css";
+import "@fontsource-variable/inter-tight";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "../styles/global.css";
-import { load } from "../lib/data.js";
+import { load, fmt, countries } from "../lib/data.js";
 import { CONTACT, PUBLISHER } from "../config.js";
-const { title, description, wide = false, noindex = false } = Astro.props;
+// credits: Commons photographs shown on the page, [{name, artist, licence, page}], listed once in the footer.
+const { title, description, wide = false, noindex = false, credits = [] } = Astro.props;
 const { meta } = load();
 const path = Astro.url.pathname;
-const nav = [["/atlas/", "Atlas"], ["/buildings/", "Buildings"], ["/studies/", "Studies"], ["/data/", "Data"], ["/about/", "About"]];
-const full = title ? `${title} · Gothic Atlas` : "Gothic Atlas";
+const nav = [["/atlas/", "Atlas"], ["/countries/", "Countries"], ["/buildings/", "Buildings"], ["/studies/", "Studies"], ["/data/", "Data"], ["/about/", "About"]];
+const full = title ? `${title} · Gothic Atlas` : "Gothic Atlas: Gothic churches, abbeys and cathedrals of Europe";
+const seen = new Set();
+const photoCredits = credits.filter((c) => c && !seen.has(c.page) && seen.add(c.page));
 ---
 <!doctype html>
 <html lang="en">
@@ -25,25 +27,64 @@ const full = title ? `${title} · Gothic Atlas` : "Gothic Atlas";
     <link rel="canonical" href={new URL(path, Astro.site)} />
     <meta property="og:title" content={full} />
     <meta property="og:description" content={description} />
+    <meta name="theme-color" content="#0e1014" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
   </head>
   <body>
+    <a class="skip" href="#main">Skip to content</a>
     <header class="site-head">
       <div class="wrap">
-        <a class="wordmark" href="/">Gothic Atlas</a>
-        <nav aria-label="Sections">
+        <a class="wordmark" href="/" aria-label="Gothic Atlas, home">
+          <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 30V15C5 8.5 10 3.5 16 2c6 1.5 11 6.5 11 13v15"/><path d="M11 30V18c0-3.2 2.2-5.8 5-6.6 2.8.8 5 3.4 5 6.6v12"/><circle cx="16" cy="8.2" r="1.6" fill="currentColor" stroke="none"/></svg>
+          Gothic Atlas
+        </a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <nav class="site-nav" id="site-nav" aria-label="Sections">
           {nav.map(([h, t]) => <a href={h} aria-current={path.startsWith(h) ? "page" : undefined}>{t}</a>)}
         </nav>
       </div>
     </header>
-    <main class={wide ? "" : "wrap"}><slot /></main>
+    <main id="main" class={wide ? "wide" : "wrap"}><slot /></main>
     <footer class="site-foot">
       <div class="wrap">
-        <p>Gothic Atlas is a non-commercial, open-source reference. Data compiled {meta.generated} from Mérimée, Palissy and Mémoire (Ministère de la Culture), the Flemish, Polish and English heritage registers, Wikidata and Wikimedia Commons.</p>
-        {CONTACT ? <p>Published by {PUBLISHER || "the Gothic Atlas project"}. Corrections and questions: {CONTACT.startsWith("http") ? <a href={CONTACT}>{CONTACT.replace(/^https?:\/\//, "")}</a> : <a href={`mailto:${CONTACT}`}>{CONTACT}</a>}.</p> : null}
-        <p>Dataset: <a href="/data/">ODbL 1.0</a>. Text: CC BY 4.0. Code: MIT. Images keep the licence shown beside them. <a href="/about/">Method and sources</a>.</p>
+        <div class="foot-grid">
+          <div class="foot-brand">
+            <a class="wordmark" href="/">Gothic Atlas</a>
+            <p>An open, non-commercial atlas of {fmt(meta.count)} Gothic churches, abbeys and cathedrals in {countries().length} countries, compiled from public heritage registers with a source on every value.</p>
+          </div>
+          <div>
+            <h2>Explore</h2>
+            <ul><li><a href="/atlas/">Atlas</a></li><li><a href="/countries/">Countries</a></li><li><a href="/buildings/">Buildings</a></li><li><a href="/studies/">Studies</a></li></ul>
+          </div>
+          <div>
+            <h2>Sources</h2>
+            <ul><li><a href="/about/">Method and sources</a></li><li><a href="/data/">Download the data</a></li><li><a href="https://github.com/oalpcakir/gothic-atlas">Code on GitHub</a></li></ul>
+          </div>
+          <div>
+            <h2>Contact</h2>
+            <ul>{CONTACT ? <li>{CONTACT.startsWith("http") ? <a href={CONTACT}>{CONTACT.replace(/^https?:\/\//, "")}</a> : <a href={`mailto:${CONTACT}`}>{CONTACT}</a>}</li> : null}<li>Published by {PUBLISHER || "the Gothic Atlas project"}</li></ul>
+          </div>
+        </div>
+        <div class="foot-small">
+          <p>Data compiled {meta.generated} from Mérimée, Palissy and Mémoire (Ministère de la Culture), the Flemish Inventaris Onroerend Erfgoed, the Polish NID register, the National Heritage List for England, Wikidata and Wikimedia Commons. Dataset <a href="/data/">ODbL 1.0</a> · text CC BY 4.0 · code MIT.</p>
+          {photoCredits.length ? (
+            <p class="credits">Photographs on this page, from Wikimedia Commons: {photoCredits.map((c, i) => <>{i ? "; " : ""}<a href={c.page}>{c.name}</a> by {c.artist}, {c.licence}</>)}.</p>
+          ) : null}
+        </div>
       </div>
     </footer>
+    <script>
+      const t = document.querySelector(".nav-toggle");
+      const n = document.getElementById("site-nav");
+      t?.addEventListener("click", () => {
+        const open = t.getAttribute("aria-expanded") !== "true";
+        t.setAttribute("aria-expanded", String(open));
+        t.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+        if (open) n?.setAttribute("data-open", ""); else n?.removeAttribute("data-open");
+      });
+    </script>
   </body>
 </html>
