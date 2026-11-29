@@ -10,6 +10,7 @@ abstract: >-
   monuments, the National Heritage List for England and Wikidata. Each record keeps its source, its
   dated building campaigns where a register gives them, its heritage protection and its links.
   The pipeline that builds the dataset and the static site gothic.onuralp.co are included.
+doi: "10.5281/zenodo.24665464"
 url: "https://gothic.onuralp.co"
 repository-code: "https://github.com/oalpcakir/gothic-atlas"
 license: ODbL-1.0

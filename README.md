@@ -1,5 +1,7 @@
 # Gothic Atlas
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24665464.svg)](https://doi.org/10.5281/zenodo.24665464)
+
 An open, non-commercial atlas of Gothic architecture in Europe: 15,917 churches, abbeys and cathedrals in
 38 countries. It compiles public heritage registers (France, Flanders, Poland, England) and Wikidata into one
 linked dataset and publishes it as a static site at `gothic.onuralp.co`. To cite it, see `CITATION.cff`.
